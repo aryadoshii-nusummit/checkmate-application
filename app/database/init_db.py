@@ -1,4 +1,3 @@
-
 """
 Database initialization compatibility module.
 

@@ -127,10 +127,10 @@ class GitHubClient:
                 "unknown",
             }
 
-        if isinstance(raw_status, str) and raw_status in allowed_statuses:
-            status = cast(FileStatus, raw_status)
-        else:
-            status = "unknown"
+            if isinstance(raw_status, str) and raw_status in allowed_statuses:
+                status = cast(FileStatus, raw_status)
+            else:
+                status = "unknown"
 
             result: GitHubChangedFile = {
                 "path": path,
