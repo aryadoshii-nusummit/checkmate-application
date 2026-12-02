@@ -3,13 +3,12 @@
 import logging
 
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.database.models import FileReview, ReviewRun
 from app.models.github import ReviewFileResult, ReviewRunStatus
-
 
 logger = logging.getLogger(__name__)
 
@@ -60,17 +59,10 @@ class ReviewRepository:
                 f"Delivery '{delivery_id}' has already been processed."
             )
 
-        total_issues = sum(
-            review.get("issues_count", 0)
-            for review in reviews
-        )
-        total_warnings = sum(
-            review.get("warnings_count", 0)
-            for review in reviews
-        )
+        total_issues = sum(review.get("issues_count", 0) for review in reviews)
+        total_warnings = sum(review.get("warnings_count", 0) for review in reviews)
         total_suggestions = sum(
-            review.get("suggestions_count", 0)
-            for review in reviews
+            review.get("suggestions_count", 0) for review in reviews
         )
 
         review_run = ReviewRun(
@@ -106,9 +98,7 @@ class ReviewRepository:
                     overall_quality=review.get("quality"),
                     strengths=review.get("strengths", []),
                     areas_to_improve=review.get("areas_to_improve", []),
-                    additional_suggestions=review.get(
-                        "additional_suggestions", []
-                    ),
+                    additional_suggestions=review.get("additional_suggestions", []),
                 )
                 for review in reviews
             ]
@@ -119,8 +109,7 @@ class ReviewRepository:
             await self.db.refresh(review_run)
 
             logger.info(
-                "Persisted review run: delivery=%s repository=%s "
-                "files=%d status=%s",
+                "Persisted review run: delivery=%s repository=%s files=%d status=%s",
                 delivery_id,
                 repository,
                 len(file_reviews),

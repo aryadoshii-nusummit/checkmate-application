@@ -55,21 +55,15 @@ class GitHubClient:
             data = response.json()
 
             if not isinstance(data, dict):
-                raise GitHubAPIError(
-                    "GitHub returned an unexpected JSON response."
-                )
+                raise GitHubAPIError("GitHub returned an unexpected JSON response.")
 
             return data
 
         except httpx.HTTPError as exc:
-            raise GitHubAPIError(
-                f"GitHub API request failed: {exc}"
-            ) from exc
+            raise GitHubAPIError(f"GitHub API request failed: {exc}") from exc
 
         except ValueError as exc:
-            raise GitHubAPIError(
-                "GitHub returned invalid JSON."
-            ) from exc
+            raise GitHubAPIError("GitHub returned invalid JSON.") from exc
 
     async def fetch_commit(
         self,
@@ -83,9 +77,7 @@ class GitHubClient:
         parts = repository.split("/")
 
         if len(parts) != 2 or not all(parts):
-            raise ValueError(
-                "Repository must have the format owner/repository."
-            )
+            raise ValueError("Repository must have the format owner/repository.")
 
         if not isinstance(commit_sha, str) or not commit_sha.strip():
             raise ValueError("A commit SHA or ref is required.")
@@ -93,19 +85,14 @@ class GitHubClient:
         owner, repo = parts
 
         # Fetch commit metadata and changed-file information.
-        commit_path = (
-            f"/repos/{owner}/{repo}/commits/"
-            f"{quote(commit_sha, safe='')}"
-        )
+        commit_path = f"/repos/{owner}/{repo}/commits/{quote(commit_sha, safe='')}"
 
         commit = await self._get_json(commit_path)
 
         resolved_sha = commit.get("sha")
 
         if not isinstance(resolved_sha, str) or not resolved_sha:
-            raise GitHubAPIError(
-                "GitHub commit response did not contain a SHA."
-            )
+            raise GitHubAPIError("GitHub commit response did not contain a SHA.")
 
         files: list[GitHubChangedFile] = []
 
@@ -146,9 +133,7 @@ class GitHubClient:
             if status != "removed":
                 encoded_path = quote(path, safe="/")
 
-                content_path = (
-                    f"/repos/{owner}/{repo}/contents/{encoded_path}"
-                )
+                content_path = f"/repos/{owner}/{repo}/contents/{encoded_path}"
 
                 try:
                     # Fetch contents at the exact commit SHA.
@@ -162,9 +147,7 @@ class GitHubClient:
                         content_data.get("type") == "file"
                         and content_data.get("encoding") == "base64"
                     ):
-                        raw_content = base64.b64decode(
-                            content_data["content"]
-                        )
+                        raw_content = base64.b64decode(content_data["content"])
 
                         result["content"] = raw_content.decode(
                             "utf-8",
@@ -179,11 +162,7 @@ class GitHubClient:
             files.append(result)
 
         # Preserve the commit author's name for database persistence.
-        commit_author = (
-            commit.get("commit", {})
-            .get("author", {})
-            .get("name")
-        )
+        commit_author = commit.get("commit", {}).get("author", {}).get("name")
 
         return {
             "repository": repository,

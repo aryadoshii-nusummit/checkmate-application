@@ -44,7 +44,6 @@ from app.services.webhook_service import (
     WebhookService,
 )
 
-
 # Use the module-level logger to record errors and operational information.
 # This allows webhook processing issues to be traced without adding
 # logging implementation details to the business logic.

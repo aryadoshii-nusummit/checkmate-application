@@ -1,4 +1,3 @@
-
 """Unit tests for Checkmate's webhook orchestration service.
 
 These tests verify webhook processing without making external GitHub
@@ -14,19 +13,16 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.pool import StaticPool
 
+import app.services.webhook_service as webhook_service_module
 from app.database.base import Base
-
 from app.models.github import WebhookVerification
 from app.repositories import ReviewRepository
 from app.services.ollama_service import OllamaClient
 from app.services.review_service import ReviewService
-import app.services.webhook_service as webhook_service_module
 from app.services.webhook_service import (
     WebhookProcessingError,
     WebhookService,
 )
-
-
 
 
 def make_verification(**overrides):
@@ -68,9 +64,7 @@ def make_commit_response():
 def make_github_context(commit_response):
     """Create a mocked asynchronous GitHub client context manager."""
     github_client = AsyncMock()
-    github_client.fetch_commit = AsyncMock(
-        return_value=commit_response
-    )
+    github_client.fetch_commit = AsyncMock(return_value=commit_response)
 
     github_context = AsyncMock()
     github_context.__aenter__.return_value = github_client
@@ -90,9 +84,7 @@ def make_webhook_service(db_session):
 @pytest.mark.anyio
 async def test_ignored_webhook_returns_ignored_response(db_session):
     """Ignored webhook events should return without external processing."""
-    verification = make_verification(
-        ignored_reason="branch_not_configured"
-    )
+    verification = make_verification(ignored_reason="branch_not_configured")
 
     response = await make_webhook_service(db_session).process_webhook(verification)
 
@@ -119,9 +111,7 @@ async def test_successful_webhook_processing(db_session):
     verification = make_verification()
     commit_response = make_commit_response()
 
-    github_context, github_client = make_github_context(
-        commit_response
-    )
+    github_context, github_client = make_github_context(commit_response)
 
     review_result = {
         "reviewed_file_count": 0,
@@ -148,9 +138,7 @@ async def test_successful_webhook_processing(db_session):
         "abc123",
     )
 
-    review_mock.assert_awaited_once_with(
-        commit_response["files"]
-    )
+    review_mock.assert_awaited_once_with(commit_response["files"])
 
     assert response.status != "ignored"
     assert response.repository == "owner/test-repo"
@@ -165,9 +153,7 @@ async def test_successful_webhook_processing(db_session):
 async def test_review_failure_returns_bad_gateway(db_session):
     """Review failures should be translated into a service-level error."""
     verification = make_verification()
-    github_context, _ = make_github_context(
-        make_commit_response()
-    )
+    github_context, _ = make_github_context(make_commit_response())
 
     with (
         patch(
@@ -219,7 +205,6 @@ async def db_session(anyio_backend):
         await engine.dispose()
 
 
-
 @pytest.mark.anyio
 async def test_duplicate_delivery_returns_saved_review_without_reprocessing(db_session):
     """Repeated deliveries should return stored results without external calls."""
@@ -236,17 +221,18 @@ async def test_duplicate_delivery_returns_saved_review_without_reprocessing(db_s
                 "path": "app/example.py",
                 "status": "modified",
                 "review": "## Review\\n\\nOne issue identified.",
-                "findings": [{
-                            "title": "Example issue",
-                            "severity": "HIGH",
-                            "confidence": "HIGH",
-                            "category": "security",
-                            "line_numbers": [10],
-                            "evidence": "Example vulnerable code",
-                            "problem": "The code contains a security issue.",
-                            "impact": "The issue could affect application security.",
-                            "recommendation": "Correct the vulnerable implementation.",
-                        }
+                "findings": [
+                    {
+                        "title": "Example issue",
+                        "severity": "HIGH",
+                        "confidence": "HIGH",
+                        "category": "security",
+                        "line_numbers": [10],
+                        "evidence": "Example vulnerable code",
+                        "problem": "The code contains a security issue.",
+                        "impact": "The issue could affect application security.",
+                        "recommendation": "Correct the vulnerable implementation.",
+                    }
                 ],
                 "issues_count": 1,
                 "warnings_count": 0,
@@ -268,7 +254,9 @@ async def test_duplicate_delivery_returns_saved_review_without_reprocessing(db_s
             return_value=review_result,
         ) as first_review_mock,
     ):
-        first_response = await make_webhook_service(db_session).process_webhook(verification)
+        first_response = await make_webhook_service(db_session).process_webhook(
+            verification
+        )
 
     assert first_response.status == "accepted"
     github_client.fetch_commit.assert_awaited_once_with(
@@ -279,15 +267,15 @@ async def test_duplicate_delivery_returns_saved_review_without_reprocessing(db_s
 
     # Process the same delivery again. Neither external dependency should run.
     with (
-        patch(
-            "app.services.webhook_service.GitHubClient"
-        ) as github_mock,
+        patch("app.services.webhook_service.GitHubClient") as github_mock,
         patch(
             "app.services.review_service.ReviewService.review_commit_files",
             new_callable=AsyncMock,
         ) as review_mock,
     ):
-        duplicate_response = await make_webhook_service(db_session).process_webhook(verification)
+        duplicate_response = await make_webhook_service(db_session).process_webhook(
+            verification
+        )
 
     assert duplicate_response.status == "duplicate"
     assert duplicate_response.delivery_id == verification.delivery_id

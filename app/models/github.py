@@ -1,7 +1,9 @@
 """Pydantic schemas and workflow types used by GitHub webhook processing."""
 
 from typing import Annotated, Literal, NotRequired, TypedDict
+
 from pydantic import BaseModel, Field
+
 from app.models.review import Quality, ReviewFinding
 
 # Restrict status values to the states supported by the application.
@@ -69,6 +71,7 @@ class SkippedFileResult(TypedDict):
     line_count: NotRequired[int]
     line_limit: NotRequired[int]
 
+
 class ReviewServiceResult(TypedDict):
     """Represent the aggregate result produced by ReviewService."""
 
@@ -112,9 +115,9 @@ class WebhookVerification(BaseModel):
     commit_sha: Annotated[str, Field(min_length=1, max_length=40)] | None = None
     updated_by: Annotated[str, Field(min_length=1, max_length=255)] | None = None
     ignored_reason: IgnoredReason | None = None
-    allowed_branches: list[
-        Annotated[str, Field(min_length=1, max_length=255)]
-    ] = Field(default_factory=list)
+    allowed_branches: list[Annotated[str, Field(min_length=1, max_length=255)]] = Field(
+        default_factory=list
+    )
 
 
 # API response schemas.

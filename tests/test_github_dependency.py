@@ -72,9 +72,7 @@ def test_extracts_github_sender_login(
 
     request = make_request(valid_push_payload)
 
-    verification = asyncio.run(
-        github_dependency.verify_github_webhook(request)
-    )
+    verification = asyncio.run(github_dependency.verify_github_webhook(request))
 
     assert verification.event_name == "push"
     assert verification.repository == "owner/test-repo"
@@ -103,8 +101,6 @@ def test_missing_sender_returns_none(monkeypatch, valid_push_payload):
     valid_push_payload.pop("sender")
     request = make_request(valid_push_payload)
 
-    verification = asyncio.run(
-        github_dependency.verify_github_webhook(request)
-    )
+    verification = asyncio.run(github_dependency.verify_github_webhook(request))
 
     assert verification.updated_by is None

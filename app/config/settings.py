@@ -4,7 +4,6 @@ import os
 
 from dotenv import load_dotenv
 
-
 # Load environment variables from the project's .env file.
 # This allows developers to configure the application locally without
 # hardcoding credentials, service URLs, or environment-specific values.
@@ -69,9 +68,7 @@ OLLAMA_MODEL = os.getenv(
 
 # Maximum number of seconds to wait for Ollama to complete a review.
 # AI-generated responses may take longer than ordinary API requests.
-OLLAMA_TIMEOUT_SECONDS = float(
-    os.getenv("OLLAMA_TIMEOUT_SECONDS", "120")
-)
+OLLAMA_TIMEOUT_SECONDS = float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "120"))
 
 
 # ---------------------------------------------------------------------
@@ -93,24 +90,30 @@ ALLOWED_BRANCHES = {
 # Determine which portion of a file should be reviewed.
 # "changed" focuses on modified code, while "full_file" requests
 # analysis of the complete file.
-REVIEW_SCOPE = os.getenv(
-    "CHECKMATE_REVIEW_SCOPE",
-    "changed",
-).strip().lower()
+REVIEW_SCOPE = (
+    os.getenv(
+        "CHECKMATE_REVIEW_SCOPE",
+        "changed",
+    )
+    .strip()
+    .lower()
+)
 
 # Select the level of detail expected in the generated review.
 # "high_level" provides a broader overview, while "detail" requests
 # more specific findings and explanations.
-REVIEW_TYPE = os.getenv(
-    "CHECKMATE_REVIEW_TYPE",
-    "detail",
-).strip().lower()
+REVIEW_TYPE = (
+    os.getenv(
+        "CHECKMATE_REVIEW_TYPE",
+        "detail",
+    )
+    .strip()
+    .lower()
+)
 
 # Maximum number of lines allowed in a file before it is skipped.
 # This helps control the amount of source code sent to the language model.
-LINE_LIMIT = int(
-    os.getenv("CHECKMATE_LINE_LIMIT", "120")
-)
+LINE_LIMIT = int(os.getenv("CHECKMATE_LINE_LIMIT", "120"))
 
 
 # ---------------------------------------------------------------------
@@ -120,25 +123,17 @@ LINE_LIMIT = int(
 # Ensure the configured review scope is one of the supported options.
 # Invalid values stop application startup rather than allowing unexpected behavior.
 if REVIEW_SCOPE not in {"changed", "full_file"}:
-    raise ValueError(
-        "CHECKMATE_REVIEW_SCOPE must be 'changed' or 'full_file'."
-    )
+    raise ValueError("CHECKMATE_REVIEW_SCOPE must be 'changed' or 'full_file'.")
 
 # Ensure the configured review type is supported by the application.
 if REVIEW_TYPE not in {"high_level", "detail"}:
-    raise ValueError(
-        "CHECKMATE_REVIEW_TYPE must be 'high_level' or 'detail'."
-    )
+    raise ValueError("CHECKMATE_REVIEW_TYPE must be 'high_level' or 'detail'.")
 
 # A line limit below one would make the file filtering configuration unusable.
 if LINE_LIMIT < 1:
-    raise ValueError(
-        "CHECKMATE_LINE_LIMIT must be greater than zero."
-    )
+    raise ValueError("CHECKMATE_LINE_LIMIT must be greater than zero.")
 
 # A zero or negative timeout would prevent Ollama requests from
 # having a meaningful amount of time to complete.
 if OLLAMA_TIMEOUT_SECONDS <= 0:
-    raise ValueError(
-        "OLLAMA_TIMEOUT_SECONDS must be greater than zero."
-    )
+    raise ValueError("OLLAMA_TIMEOUT_SECONDS must be greater than zero.")

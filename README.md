@@ -120,7 +120,6 @@ Containerised Checkmate using Docker and Docker Compose, with the API and Ollama
 ```mermaid
 flowchart TD
     A[GitHub Webhook] --> B[Docker API Container]
-    
     subgraph Docker Compose
         B --> C[FastAPI Application]
         C --> D[AST-Aware Code Chunking]

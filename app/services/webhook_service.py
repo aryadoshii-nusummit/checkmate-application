@@ -14,7 +14,6 @@ from app.repositories import DuplicateDeliveryError, ReviewRepository
 from app.services.github_service import GitHubAPIError, GitHubClient
 from app.services.review_service import ReviewService
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -286,12 +285,8 @@ class WebhookService:
             files=file_summaries,
             reviewed_file_count=review_result["reviewed_file_count"],
             skipped_file_count=review_result["skipped_file_count"],
-            reviews=[
-                FileReview(**item)
-                for item in review_result["reviews"]
-            ],
+            reviews=[FileReview(**item) for item in review_result["reviews"]],
             skipped_files=[
-                SkippedFile(**item)
-                for item in review_result["skipped_files"]
+                SkippedFile(**item) for item in review_result["skipped_files"]
             ],
         )

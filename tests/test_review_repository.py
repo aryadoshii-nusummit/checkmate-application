@@ -1,14 +1,13 @@
-﻿"""Tests for Checkmate review-result persistence."""
+"""Tests for Checkmate review-result persistence."""
 
 import pytest
-
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.pool import StaticPool
 from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+from sqlalchemy.pool import StaticPool
 
 from app.database.base import Base
 from app.database.models import FileReview, ReviewRun
@@ -47,6 +46,7 @@ async def db_session():
 
     finally:
         await engine.dispose()
+
 
 def sample_review():
     """Return a representative structured file-review result."""
@@ -143,9 +143,7 @@ async def test_rolls_back_run_when_file_review_insert_fails(db_session):
     with pytest.raises(IntegrityError):
         await save_sample_run(repository, reviews=[invalid_review])
 
-    run_count = await db_session.scalar(
-        select(func.count()).select_from(ReviewRun)
-    )
+    run_count = await db_session.scalar(select(func.count()).select_from(ReviewRun))
     file_review_count = await db_session.scalar(
         select(func.count()).select_from(FileReview)
     )

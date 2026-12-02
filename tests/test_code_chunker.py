@@ -13,12 +13,7 @@ def test_rejects_invalid_line_limit():
 
 
 def test_small_python_file_stays_in_one_chunk():
-    source = (
-        "import os\n"
-        "\n"
-        "def greet():\n"
-        "    return 'hello'\n"
-    )
+    source = "import os\n\ndef greet():\n    return 'hello'\n"
 
     chunks = chunk_code("example.py", source, max_lines=10)
 
@@ -29,10 +24,7 @@ def test_small_python_file_stays_in_one_chunk():
 
 
 def test_large_python_function_splits_at_statement_boundaries():
-    source = (
-        "def calculate():\n"
-        + "".join(f"    value_{i} = {i}\n" for i in range(10))
-    )
+    source = "def calculate():\n" + "".join(f"    value_{i} = {i}\n" for i in range(10))
 
     chunks = chunk_code("example.py", source, max_lines=3)
 
@@ -43,21 +35,12 @@ def test_large_python_function_splits_at_statement_boundaries():
     assert "def calculate():" in chunks[0].code
 
     # Later chunks retain the enclosing function as context.
-    assert all(
-        "def calculate():" in chunk.context
-        for chunk in chunks[1:]
-    )
+    assert all("def calculate():" in chunk.context for chunk in chunks[1:])
 
 
 def test_original_line_numbers_are_preserved():
     source = (
-        "# file header\n"
-        "\n"
-        "def first():\n"
-        "    return 1\n"
-        "\n"
-        "def second():\n"
-        "    return 2\n"
+        "# file header\n\ndef first():\n    return 1\n\ndef second():\n    return 2\n"
     )
 
     chunks = chunk_code("example.py", source, max_lines=3)
@@ -68,10 +51,8 @@ def test_original_line_numbers_are_preserved():
 
 
 def test_nested_class_and_method_context_is_preserved():
-    source = (
-        "class PaymentService:\n"
-        "    def process(self):\n"
-        + "".join(f"        step_{i} = {i}\n" for i in range(8))
+    source = "class PaymentService:\n    def process(self):\n" + "".join(
+        f"        step_{i} = {i}\n" for i in range(8)
     )
 
     chunks = chunk_code("payment.py", source, max_lines=3)
@@ -96,12 +77,7 @@ def test_non_python_file_uses_line_based_chunks():
 
 
 def test_invalid_python_uses_safe_line_based_fallback():
-    source = (
-        "def broken(:\n"
-        "    first = 1\n"
-        "    second = 2\n"
-        "    third = 3\n"
-    )
+    source = "def broken(:\n    first = 1\n    second = 2\n    third = 3\n"
 
     chunks = chunk_code("broken.py", source, max_lines=2)
 
@@ -112,9 +88,7 @@ def test_invalid_python_uses_safe_line_based_fallback():
 
 
 def test_oversized_non_compound_statement_uses_line_fallback():
-    source = "value = (\n" + "".join(
-        f"    {number},\n" for number in range(8)
-    ) + ")"
+    source = "value = (\n" + "".join(f"    {number},\n" for number in range(8)) + ")"
 
     chunks = chunk_code("example.py", source, max_lines=3)
 

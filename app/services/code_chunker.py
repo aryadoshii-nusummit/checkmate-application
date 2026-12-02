@@ -1,4 +1,4 @@
-﻿"""Structure-aware source-code chunking for Checkmate."""
+"""Structure-aware source-code chunking for Checkmate."""
 
 from __future__ import annotations
 
@@ -74,9 +74,7 @@ def chunk_code(
     if module_imports:
         import_context = (
             "Module imports (context only; not part of the reviewed source):\n"
-            + "\n".join(
-                item for item in module_imports if item
-            )
+            + "\n".join(item for item in module_imports if item)
         )
 
     return [
@@ -85,9 +83,7 @@ def chunk_code(
             end_line=chunk.end_line,
             code=chunk.code,
             context="\n\n".join(
-                part
-                for part in (import_context, chunk.context)
-                if part
+                part for part in (import_context, chunk.context) if part
             ),
         )
         for chunk in chunks
@@ -274,9 +270,7 @@ def _split_oversized_node(
 
     definition_start = _node_start(node)
 
-    header = "\n".join(
-        lines[definition_start - 1 : header_end]
-    ).strip()
+    header = "\n".join(lines[definition_start - 1 : header_end]).strip()
 
     if parent_context and header:
         child_context = f"{parent_context}\n\n{header}"

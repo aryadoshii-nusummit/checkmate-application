@@ -11,15 +11,11 @@ class WebhookSignatureTests(unittest.TestCase):
     def setUp(self) -> None:
         self.secret = "test-secret"
         self.body = b'{"ref":"refs/heads/main"}'
-        digest = hmac.new(
-            self.secret.encode(), self.body, hashlib.sha256
-        ).hexdigest()
+        digest = hmac.new(self.secret.encode(), self.body, hashlib.sha256).hexdigest()
         self.signature = f"sha256={digest}"
 
     def test_valid_signature_is_accepted(self) -> None:
-        self.assertTrue(
-            verify_github_signature(self.body, self.signature, self.secret)
-        )
+        self.assertTrue(verify_github_signature(self.body, self.signature, self.secret))
 
     def test_wrong_signature_is_rejected(self) -> None:
         self.assertFalse(
@@ -40,6 +36,3 @@ class WebhookSignatureTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-

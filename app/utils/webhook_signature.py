@@ -35,11 +35,14 @@ def verify_github_signature(
     # Calculate the expected HMAC-SHA256 signature using the shared secret.
     # The secret is encoded as UTF-8, while the original request body is
     # passed as bytes to ensure the signature matches GitHub's calculation.
-    expected = "sha256=" + hmac.new(
-        secret.encode("utf-8"),
-        body,
-        hashlib.sha256,
-    ).hexdigest()
+    expected = (
+        "sha256="
+        + hmac.new(
+            secret.encode("utf-8"),
+            body,
+            hashlib.sha256,
+        ).hexdigest()
+    )
 
     # Compare the expected signature with GitHub's supplied signature.
     # compare_digest performs a timing-safe comparison, reducing the risk

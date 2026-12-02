@@ -1,4 +1,4 @@
-﻿"""Repositories for Checkmate data persistence."""
+"""Repositories for Checkmate data persistence."""
 
 from app.repositories.review_repository import (
     DuplicateDeliveryError,

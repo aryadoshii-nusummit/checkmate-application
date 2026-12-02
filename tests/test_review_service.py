@@ -1,4 +1,4 @@
-﻿from unittest.mock import AsyncMock, call
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -9,6 +9,7 @@ from app.services.review_service import (
     _merge_review_results,
 )
 
+
 def make_review(
     summary="Review completed.",
     quality="GOOD",
@@ -18,14 +19,17 @@ def make_review(
     suggestions=None,
 ):
     """Create a validated review result for service tests."""
-    return ReviewResult.model_validate({
-        "summary": summary,
-        "overall_quality": quality,
-        "strengths": strengths or [],
-        "areas_to_improve": areas_to_improve or [],
-        "findings": findings or [],
-        "additional_suggestions": suggestions or [],
-    })
+    return ReviewResult.model_validate(
+        {
+            "summary": summary,
+            "overall_quality": quality,
+            "strengths": strengths or [],
+            "areas_to_improve": areas_to_improve or [],
+            "findings": findings or [],
+            "additional_suggestions": suggestions or [],
+        }
+    )
+
 
 def make_finding(
     title="Potential issue",
@@ -44,6 +48,7 @@ def make_finding(
         "impact": "This could cause incorrect application behaviour.",
         "recommendation": "Validate the input before processing it.",
     }
+
 
 @pytest.mark.anyio
 async def test_small_file_is_reviewed_in_one_chunk(monkeypatch):
@@ -73,6 +78,7 @@ async def test_small_file_is_reviewed_in_one_chunk(monkeypatch):
     assert result.summary == "Review completed."
     assert result.overall_quality == "GOOD"
 
+
 @pytest.mark.anyio
 async def test_large_file_is_reviewed_in_multiple_chunks(monkeypatch):
     """A large Python function should be reviewed in bounded chunks."""
@@ -80,17 +86,19 @@ async def test_large_file_is_reviewed_in_multiple_chunks(monkeypatch):
 
     monkeypatch.setattr(review_module, "LINE_LIMIT", 4)
 
-    source = "\n".join([
-        "def calculate():",
-        "    first = 1",
-        "    second = 2",
-        "    third = 3",
-        "    fourth = 4",
-        "    fifth = 5",
-        "    sixth = 6",
-        "    seventh = 7",
-        "    return first + second",
-    ])
+    source = "\n".join(
+        [
+            "def calculate():",
+            "    first = 1",
+            "    second = 2",
+            "    third = 3",
+            "    fourth = 4",
+            "    fifth = 5",
+            "    sixth = 6",
+            "    seventh = 7",
+            "    return first + second",
+        ]
+    )
 
     client = AsyncMock()
     client.review_code.return_value = make_review()
@@ -107,6 +115,7 @@ async def test_large_file_is_reviewed_in_multiple_chunks(monkeypatch):
     for awaited_call in client.review_code.await_args_list:
         assert len(awaited_call.kwargs["code"].splitlines()) <= 4
 
+
 @pytest.mark.anyio
 async def test_chunk_calls_preserve_original_line_numbers(monkeypatch):
     """Each chunk should be sent with its original source line number."""
@@ -114,17 +123,19 @@ async def test_chunk_calls_preserve_original_line_numbers(monkeypatch):
 
     monkeypatch.setattr(review_module, "LINE_LIMIT", 4)
 
-    source = "\n".join([
-        "def calculate():",
-        "    first = 1",
-        "    second = 2",
-        "    third = 3",
-        "    fourth = 4",
-        "    fifth = 5",
-        "    sixth = 6",
-        "    seventh = 7",
-        "    return first + second",
-    ])
+    source = "\n".join(
+        [
+            "def calculate():",
+            "    first = 1",
+            "    second = 2",
+            "    third = 3",
+            "    fourth = 4",
+            "    fifth = 5",
+            "    sixth = 6",
+            "    seventh = 7",
+            "    return first + second",
+        ]
+    )
 
     client = AsyncMock()
     client.review_code.return_value = make_review()
@@ -136,15 +147,13 @@ async def test_chunk_calls_preserve_original_line_numbers(monkeypatch):
         content=source,
     )
 
-    starts = [
-        item.kwargs["start_line"]
-        for item in client.review_code.await_args_list
-    ]
+    starts = [item.kwargs["start_line"] for item in client.review_code.await_args_list]
 
     assert starts[0] == 1
     assert len(starts) > 1
     assert all(start >= 1 for start in starts)
     assert starts == sorted(starts)
+
 
 @pytest.mark.anyio
 async def test_module_imports_are_provided_as_chunk_context(monkeypatch):
@@ -153,18 +162,20 @@ async def test_module_imports_are_provided_as_chunk_context(monkeypatch):
 
     monkeypatch.setattr(review_module, "LINE_LIMIT", 4)
 
-    source = "\n".join([
-        "import os",
-        "from pathlib import Path",
-        "",
-        "def calculate():",
-        "    first = os.getcwd()",
-        "    second = Path('.').exists()",
-        "    third = 3",
-        "    fourth = 4",
-        "    fifth = 5",
-        "    return first",
-    ])
+    source = "\n".join(
+        [
+            "import os",
+            "from pathlib import Path",
+            "",
+            "def calculate():",
+            "    first = os.getcwd()",
+            "    second = Path('.').exists()",
+            "    third = 3",
+            "    fourth = 4",
+            "    fifth = 5",
+            "    return first",
+        ]
+    )
 
     client = AsyncMock()
     client.review_code.return_value = make_review()
@@ -183,6 +194,7 @@ async def test_module_imports_are_provided_as_chunk_context(monkeypatch):
 
         assert "import os" in context
         assert "from pathlib import Path" in context
+
 
 def test_chunk_results_are_consolidated():
     """Findings and descriptive fields should be combined."""
@@ -236,6 +248,7 @@ def test_chunk_results_are_consolidated():
         "Document edge cases.",
     ]
 
+
 def test_duplicate_findings_are_removed_during_consolidation():
     """Identical findings from different chunks should not be repeated."""
     finding = make_finding(
@@ -259,6 +272,7 @@ def test_duplicate_findings_are_removed_during_consolidation():
 
     assert len(result.findings) == 1
 
+
 def test_worst_chunk_quality_is_used():
     """The file-level quality should reflect the weakest chunk."""
     from app.services.code_chunker import CodeChunk
@@ -278,6 +292,7 @@ def test_worst_chunk_quality_is_used():
     result = _merge_review_results(chunks, results)
 
     assert result.overall_quality == "NEEDS IMPROVEMENT"
+
 
 def test_finding_counts_remain_consistent():
     """Issues, warnings, and suggestions should be counted correctly."""
@@ -303,24 +318,28 @@ def test_finding_counts_remain_consistent():
         "suggestions_count": 3,
     }
 
+
 @pytest.mark.anyio
 async def test_unsupported_file_is_skipped():
     """Unsupported file extensions should not call Ollama."""
     client = AsyncMock()
     service = ReviewService(ollama_client=client)
 
-    result = await service.review_commit_files([
-        {
-            "path": "image.png",
-            "content": "not source code",
-            "status": "added",
-        }
-    ])
+    result = await service.review_commit_files(
+        [
+            {
+                "path": "image.png",
+                "content": "not source code",
+                "status": "added",
+            }
+        ]
+    )
 
     assert result["reviewed_file_count"] == 0
     assert result["skipped_file_count"] == 1
     assert result["skipped_files"][0]["reason"] == "unsupported_file_type"
     client.review_code.assert_not_awaited()
+
 
 @pytest.mark.anyio
 async def test_binary_file_is_skipped():
@@ -328,13 +347,15 @@ async def test_binary_file_is_skipped():
     client = AsyncMock()
     service = ReviewService(ollama_client=client)
 
-    result = await service.review_commit_files([
-        {
-            "path": "example.py",
-            "content": "print('hello')\x00binary",
-            "status": "modified",
-        }
-    ])
+    result = await service.review_commit_files(
+        [
+            {
+                "path": "example.py",
+                "content": "print('hello')\x00binary",
+                "status": "modified",
+            }
+        ]
+    )
 
     assert result["reviewed_file_count"] == 0
     assert result["skipped_file_count"] == 1

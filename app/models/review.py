@@ -4,7 +4,6 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-
 Severity = Literal["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]
 Confidence = Literal["HIGH", "MEDIUM"]
 Quality = Literal["GOOD", "ACCEPTABLE", "NEEDS IMPROVEMENT"]

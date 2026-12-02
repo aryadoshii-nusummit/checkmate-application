@@ -1,4 +1,3 @@
-
 """
 Ollama-powered code review service for Checkmate.
 
@@ -10,7 +9,6 @@ defects across correctness, security, business logic, reliability,
 performance, and maintainability.
 """
 
-import json
 import logging
 from typing import Any
 
@@ -18,7 +16,6 @@ import httpx
 
 from app.config import settings
 from app.models.review import ReviewResult
-
 
 logger = logging.getLogger(__name__)
 
@@ -175,16 +172,12 @@ review schema. Do not wrap it in Markdown.
         """Parse and validate Ollama's structured review response."""
 
         if not isinstance(response_data, dict):
-            raise RuntimeError(
-                "Ollama returned an invalid response structure."
-            )
+            raise RuntimeError("Ollama returned an invalid response structure.")
 
         message = response_data.get("message")
 
         if not isinstance(message, dict):
-            raise RuntimeError(
-                "Ollama response does not contain a valid message."
-            )
+            raise RuntimeError("Ollama response does not contain a valid message.")
 
         content = message.get("content")
 
@@ -292,8 +285,7 @@ review schema. Do not wrap it in Markdown.
         end_line = start_line + len(code.splitlines()) - 1
 
         logger.info(
-            "Starting code review for '%s' using model '%s' "
-            "(source lines %s-%s).",
+            "Starting code review for '%s' using model '%s' (source lines %s-%s).",
             file_path,
             self.model,
             start_line,
@@ -313,9 +305,7 @@ review schema. Do not wrap it in Markdown.
                 ) from exc
 
             if not isinstance(response_data, dict):
-                raise RuntimeError(
-                    "Ollama returned an invalid response structure."
-                )
+                raise RuntimeError("Ollama returned an invalid response structure.")
 
             if (
                 response_data.get("done") is False
@@ -363,7 +353,7 @@ review schema. Do not wrap it in Markdown.
             )
             raise
 
-        except (ValueError, RuntimeError):
+        except ValueError, RuntimeError:
             logger.exception(
                 "Code review failed for '%s'.",
                 file_path,

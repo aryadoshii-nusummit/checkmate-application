@@ -1,4 +1,4 @@
-﻿"""Dependencies for providing application services."""
+"""Dependencies for providing application services."""
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -41,9 +41,7 @@ def get_review_service(
 
 def get_webhook_service(
     review_repository: ReviewRepository = Depends(get_review_repository),
-    github_client_factory: GitHubClientFactory = Depends(
-        get_github_client_factory
-    ),
+    github_client_factory: GitHubClientFactory = Depends(get_github_client_factory),
     review_service: ReviewService = Depends(get_review_service),
 ) -> WebhookService:
     """Provide the webhook service with its required dependencies."""

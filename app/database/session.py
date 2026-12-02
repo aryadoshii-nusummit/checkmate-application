@@ -1,4 +1,3 @@
-
 """
 Manages the asynchronous SQLite database engine and SQLAlchemy sessions.
 
@@ -16,7 +15,6 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
-
 
 # Resolve the project root and preserve the existing database location.
 PROJECT_ROOT = Path(__file__).resolve().parents[2]

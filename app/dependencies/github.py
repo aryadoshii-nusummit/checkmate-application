@@ -10,7 +10,6 @@ from app.config.settings import ALLOWED_BRANCHES, GITHUB_WEBHOOK_SECRET
 from app.models.github import GitHubPushPayload, WebhookVerification
 from app.utils.webhook_signature import verify_github_signature
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -172,8 +171,7 @@ async def verify_github_webhook(
     # ---------------------------------------------------------
     # A standard Git commit SHA is exactly forty hexadecimal characters.
     if len(commit_sha) != 40 or any(
-        character not in "0123456789abcdefABCDEF"
-        for character in commit_sha
+        character not in "0123456789abcdefABCDEF" for character in commit_sha
     ):
         raise HTTPException(
             status_code=400,

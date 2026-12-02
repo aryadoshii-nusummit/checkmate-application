@@ -15,7 +15,6 @@ from app.models.review import ReviewResult
 from app.services.code_chunker import CodeChunk, chunk_code
 from app.services.ollama_service import OllamaClient
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -62,32 +61,18 @@ def _merge_review_results(
     if not results:
         raise ValueError("At least one chunk review result is required.")
 
-    summaries = _unique_strings(
-        [result.summary for result in results]
-    )
+    summaries = _unique_strings([result.summary for result in results])
 
     strengths = _unique_strings(
-        [
-            item
-            for result in results
-            for item in result.strengths
-        ]
+        [item for result in results for item in result.strengths]
     )
 
     areas_to_improve = _unique_strings(
-        [
-            item
-            for result in results
-            for item in result.areas_to_improve
-        ]
+        [item for result in results for item in result.areas_to_improve]
     )
 
     additional_suggestions = _unique_strings(
-        [
-            item
-            for result in results
-            for item in result.additional_suggestions
-        ]
+        [item for result in results for item in result.additional_suggestions]
     )
 
     findings = []
@@ -118,19 +103,18 @@ def _merge_review_results(
     summary = " ".join(summaries)
 
     if len(chunks) > 1:
-        summary = (
-            f"Reviewed {len(chunks)} source chunks. "
-            f"{summary}"
-        )
+        summary = f"Reviewed {len(chunks)} source chunks. {summary}"
 
-    return ReviewResult.model_validate({
-        "summary": summary,
-        "overall_quality": overall_quality,
-        "strengths": strengths,
-        "areas_to_improve": areas_to_improve,
-        "findings": findings,
-        "additional_suggestions": additional_suggestions,
-    })
+    return ReviewResult.model_validate(
+        {
+            "summary": summary,
+            "overall_quality": overall_quality,
+            "strengths": strengths,
+            "areas_to_improve": areas_to_improve,
+            "findings": findings,
+            "additional_suggestions": additional_suggestions,
+        }
+    )
 
 
 def _format_review_report(result: ReviewResult) -> str:
@@ -153,34 +137,31 @@ def _format_review_report(result: ReviewResult) -> str:
     sections.append("\n## Findings")
 
     if not result.findings:
-        sections.append(
-            "No significant issues identified in the supplied code."
-        )
+        sections.append("No significant issues identified in the supplied code.")
     else:
         for finding in result.findings:
-            lines = ", ".join(
-                str(number) for number in finding.line_numbers
-            )
+            lines = ", ".join(str(number) for number in finding.line_numbers)
 
-            sections.extend([
-                f"\n### {finding.title}",
-                (
-                    f"**Severity:** {_enum_value(finding.severity)} | "
-                    f"**Confidence:** {_enum_value(finding.confidence)} | "
-                    f"**Category:** {finding.category}"
-                ),
-                f"**Lines:** {lines}",
-                f"**Evidence:** {finding.evidence}",
-                f"**Problem:** {finding.problem}",
-                f"**Impact:** {finding.impact}",
-                f"**Recommendation:** {finding.recommendation}",
-            ])
+            sections.extend(
+                [
+                    f"\n### {finding.title}",
+                    (
+                        f"**Severity:** {_enum_value(finding.severity)} | "
+                        f"**Confidence:** {_enum_value(finding.confidence)} | "
+                        f"**Category:** {finding.category}"
+                    ),
+                    f"**Lines:** {lines}",
+                    f"**Evidence:** {finding.evidence}",
+                    f"**Problem:** {finding.problem}",
+                    f"**Impact:** {finding.impact}",
+                    f"**Recommendation:** {finding.recommendation}",
+                ]
+            )
 
     if result.additional_suggestions:
         sections.append("\n## Additional Suggestions")
         sections.extend(
-            f"- {suggestion}"
-            for suggestion in result.additional_suggestions
+            f"- {suggestion}" for suggestion in result.additional_suggestions
         )
 
     return "\n\n".join(sections)
@@ -195,17 +176,12 @@ def _count_findings(result: ReviewResult) -> dict[str, int]:
     )
 
     warnings = sum(
-        _enum_value(finding.severity) == "LOW"
-        for finding in result.findings
+        _enum_value(finding.severity) == "LOW" for finding in result.findings
     )
 
-    suggestions = (
-        sum(
-            _enum_value(finding.severity) == "INFO"
-            for finding in result.findings
-        )
-        + len(result.additional_suggestions)
-    )
+    suggestions = sum(
+        _enum_value(finding.severity) == "INFO" for finding in result.findings
+    ) + len(result.additional_suggestions)
 
     return {
         "issues_count": issues,
@@ -292,24 +268,30 @@ class ReviewService:
             extension = os.path.splitext(path)[1].lower()
 
             if extension not in REVIEWABLE_EXTENSIONS:
-                skipped_files.append({
-                    "path": path,
-                    "reason": "unsupported_file_type",
-                })
+                skipped_files.append(
+                    {
+                        "path": path,
+                        "reason": "unsupported_file_type",
+                    }
+                )
                 continue
 
             if not isinstance(content, str) or not content.strip():
-                skipped_files.append({
-                    "path": path,
-                    "reason": "content_unavailable",
-                })
+                skipped_files.append(
+                    {
+                        "path": path,
+                        "reason": "content_unavailable",
+                    }
+                )
                 continue
 
             if "\x00" in content:
-                skipped_files.append({
-                    "path": path,
-                    "reason": "binary_file",
-                })
+                skipped_files.append(
+                    {
+                        "path": path,
+                        "reason": "binary_file",
+                    }
+                )
                 continue
 
             try:
@@ -326,21 +308,22 @@ class ReviewService:
 
             counts = _count_findings(result)
 
-            reviews.append({
-                "path": path,
-                "status": file["status"],
-                "review": _format_review_report(result),
-                "quality": _enum_value(result.overall_quality),
-                "summary": result.summary,
-                "strengths": result.strengths,
-                "areas_to_improve": result.areas_to_improve,
-                "findings": [
-                    finding.model_dump(mode="json")
-                    for finding in result.findings
-                ],
-                "additional_suggestions": result.additional_suggestions,
-                **counts,
-            })
+            reviews.append(
+                {
+                    "path": path,
+                    "status": file["status"],
+                    "review": _format_review_report(result),
+                    "quality": _enum_value(result.overall_quality),
+                    "summary": result.summary,
+                    "strengths": result.strengths,
+                    "areas_to_improve": result.areas_to_improve,
+                    "findings": [
+                        finding.model_dump(mode="json") for finding in result.findings
+                    ],
+                    "additional_suggestions": result.additional_suggestions,
+                    **counts,
+                }
+            )
 
         logger.info(
             "Commit review processing finished: reviewed=%d skipped=%d",
