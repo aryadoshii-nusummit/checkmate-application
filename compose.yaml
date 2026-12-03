@@ -1,4 +1,5 @@
-﻿services:
+﻿
+services:
   api:
     build:
       context: .
@@ -22,8 +23,8 @@
       - checkmate_data:/app/data
 
     depends_on:
-      ollama:
-        condition: service_healthy
+      ollama-model:
+        condition: service_completed_successfully
 
   ollama:
     image: ollama/ollama:latest
@@ -41,6 +42,22 @@
       timeout: 5s
       retries: 12
       start_period: 20s
+
+  ollama-model:
+    image: ollama/ollama:latest
+
+    container_name: checkmate-ollama-model-init
+
+    restart: "no"
+
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+
+    command: ["pull", "qwen2.5-coder:3b"]
+
+    depends_on:
+      ollama:
+        condition: service_healthy
 
 volumes:
   checkmate_data:

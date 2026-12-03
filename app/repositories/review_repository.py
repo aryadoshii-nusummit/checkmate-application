@@ -46,7 +46,7 @@ class ReviewRepository:
         branch: str,
         commit_sha: str,
         updated_by: str,
-        commit_author: str,
+        commit_author: str | None,
         status: ReviewRunStatus,
         reviews: list[ReviewFileResult],
     ) -> ReviewRun:
@@ -106,7 +106,6 @@ class ReviewRepository:
             self.db.add_all(file_reviews)
 
             await self.db.commit()
-            await self.db.refresh(review_run)
 
             logger.info(
                 "Persisted review run: delivery=%s repository=%s files=%d status=%s",

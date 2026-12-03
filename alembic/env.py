@@ -2,14 +2,12 @@
 
 from logging.config import fileConfig
 
-from alembic import context
-from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 
-from app.database.base import Base
+from alembic import context
 from app.database import models  # noqa: F401
+from app.database.base import Base
 from app.database.session import ASYNC_DATABASE_URL, engine
-
 
 config = context.config
 
