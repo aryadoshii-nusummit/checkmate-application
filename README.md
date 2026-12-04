@@ -1,578 +1,197 @@
-# Checkmate ♟️
-### AI-Powered GitHub Code Review System
+# ♟️ Checkmate — Refactoring Update
 
-Checkmate is a local AI-powered code review application that automatically reviews code changes when a GitHub push event is received. It uses **FastAPI** to receive webhooks, the **GitHub REST API** to retrieve commit information and changed files, and **Ollama** to run a local large language model for code review.
+> **Scope:** Implementation of manager feedback on Dependency Injection, service architecture, structured models, database integration, AST-aware code chunking, and Docker containerisation. This is a temporary update, not the final README.
 
-The goal of Checkmate is to help developers identify potential bugs, security vulnerabilities, performance issues, and maintainability concerns early in the development workflow.
+## 1. What Needed Improvement?
 
-> **Project status:** Working prototype. The core webhook-to-AI-review workflow has been tested locally. This is an educational and development project, not a replacement for professional code review or dedicated security analysis.
-
----
-
-## Table of Contents
-
-1. [Project Overview](#1-project-overview)
-2. [Key Features](#2-key-features)
-3. [Technology Stack](#3-technology-stack)
-4. [How Checkmate Works](#4-how-checkmate-works)
-5. [Project Structure](#5-project-structure)
-6. [Prerequisites](#6-prerequisites)
-7. [Installation and Setup](#7-installation-and-setup)
-8. [Configuration](#8-configuration)
-9. [Running the Application](#9-running-the-application)
-10. [Testing the Workflow](#10-testing-the-workflow)
-11. [API Endpoints](#11-api-endpoints)
-12. [Security Considerations](#12-security-considerations)
-13. [Current Limitations](#13-current-limitations)
-14. [Future Improvements](#14-future-improvements)
-15. [Architecture and Folder Structure Alignment](#15-architecture-and-folder-structure-alignment)
-
----
-
-## 1. Project Overview
-
-Code reviews are an important part of software development, but manual reviews can take time and may overlook certain issues. Checkmate explores how a locally running AI model can assist with this process by reviewing changes associated with GitHub commits.
-
-When a configured GitHub push event reaches Checkmate, the application validates the webhook signature, checks whether the event should be processed, retrieves the relevant commit and changed-file information, and sends eligible code to the local AI model.
-
-The model's response is collected and returned as a structured HTTP response for inspection.
-
-### Project objectives
-
-- Automate the initial review of GitHub code changes.
-- Identify potential bugs and security weaknesses.
-- Use a locally running AI model instead of requiring a hosted LLM API for code review.
-- Separate webhook handling, GitHub communication, review orchestration, and AI interaction.
-- Provide a foundation for future improvements to review quality, reporting, and project architecture.
-
----
-
-## 2. Key Features
-
-### GitHub webhook integration
-
-- Provides a FastAPI endpoint to receive GitHub webhook requests.
-- Validates the webhook signature using HMAC-SHA256.
-- Filters events according to the application's configured repository, branch, and other processing conditions.
-- Retrieves commit information and changed-file details through the GitHub REST API.
-
-### AI-assisted code review
-
-- Uses Ollama to run a code-capable language model locally.
-- Sends eligible source-code changes to the model for review.
-- Collects the model's findings for inspection.
-- Supports recording files that were skipped by the review process.
-
-### Modular application design
-
-The current implementation separates the application into modules responsible for API handling, configuration, GitHub integration, review orchestration, AI communication, and webhook security.
-
-### Local testing support
-
-The `scripts/` directory contains utilities for exercising the webhook workflow and testing individual integrations without needing to trigger every scenario through GitHub.
-
----
-
-## 3. Technology Stack
-
-| Technology | Purpose |
+| Previous Implementation | Improvement Required |
 |---|---|
-| Python | Primary programming language |
-| FastAPI | Web application and HTTP endpoints |
-| Uvicorn | ASGI server used to run FastAPI |
-| GitHub REST API | Retrieves commit information and changed files |
-| Ollama | Runs the AI model locally |
-| Qwen2.5-Coder 3B | Local code-review model used during development |
-| HTTPX | Makes asynchronous HTTP requests |
-| python-dotenv | Loads environment variables from `.env` |
-| pytest | Can be used for automated Python tests |
+| Services instantiated dependencies internally | Dependency Injection |
+| Webhook service handled tightly coupled operations | Separation of responsibilities |
+| Review logic directly coupled to Ollama | Dedicated ReviewService |
+| Unstructured dictionaries used across workflows | Typed models and Pydantic validation |
+| Database operations coupled to application logic | Repository pattern |
 
-The model and its output are used as review assistance. Model findings require human verification.
+## 2. Updated System Architecture
 
----
+### Before
 
-## 4. How Checkmate Works
-
-The following flow describes the intended processing path for a supported GitHub push event.
-
-```text
-Developer pushes code to GitHub
-              |
-              v
-      GitHub push webhook
-              |
-              v
-    FastAPI webhook endpoint
-              |
-              v
-    Verify webhook signature
-              |
-              v
-   Validate event and filters
-              |
-              v
-   Fetch commit from GitHub API
-              |
-              v
-  Identify eligible changed files
-              |
-              v
-     Review orchestrator
-              |
-              v
-      Local Ollama model
-              |
-              v
-     Collect review results
-              |
-              v
-       Return JSON response
+```mermaid
+flowchart TD
+    A[GitHub Webhook] --> B[FastAPI Endpoint]
+    B --> C[WebhookService]
+    C --> D[GitHub Client]
+    C --> E[Ollama Client]
+    C --> F[Database Operations]
 ```
 
-### Step-by-step execution
+Services were more tightly coupled, with dependencies and responsibilities mixed within the workflow.
 
-1. **Receive the event:** GitHub sends a push webhook to the application's webhook endpoint.
-2. **Verify authenticity:** The webhook handler checks the `X-Hub-Signature-256` header against the request body using the configured webhook secret.
-3. **Apply filters:** The application checks whether the event and repository, branch, and commit satisfy its processing conditions.
-4. **Retrieve commit details:** The GitHub client fetches the commit and relevant changed-file content.
-5. **Select files:** The review orchestrator determines which files are eligible for review and which should be skipped.
-6. **Generate a review:** The Ollama client sends the eligible code and review prompt to the locally running model.
-7. **Collect results:** The orchestrator gathers the review responses and skip information.
-8. **Return a response:** The webhook endpoint returns the processing results as JSON.
+### After — Dependency Injection & Separation of Responsibilities
 
-**Important:** The local webhook simulation script is a test client. It constructs a sample push payload and signs it with the configured secret before sending it to the local FastAPI server. It is not part of GitHub's production webhook delivery mechanism.
+```mermaid
+flowchart TD
+    A[GitHub Webhook] --> B[FastAPI Endpoint]
+    B --> C[Verification Dependencies]
+    C --> D[WebhookService]
 
----
+    DI[Dependency Providers] -. inject .-> D
 
-## 5. Project Structure
+    D --> E[GitHubClientFactory]
+    D --> F[ReviewService]
+    D --> G[ReviewRepository]
 
-The following is the current project structure. It reflects the implementation as it exists today, rather than the proposed future folder layout.
+    F --> H[OllamaClient]
+    G --> I[(SQLite Database)]
 
-```text
-checkmate_application/
-│
-├── app/
-│   ├── __init__.py
-│   ├── main.py
-│   ├── config.py
-│   │
-│   ├── api/
-│   │   ├── __init__.py
-│   │   ├── github_webhook.py
-│   │   └── health.py
-│   │
-│   ├── integrations/
-│   │   ├── __init__.py
-│   │   └── github_client.py
-│   │
-│   ├── review/
-│   │   ├── orchestrator.py
-│   │   └── ollama_client.py
-│   │
-│   └── security/
-│       ├── __init__.py
-│       └── webhook_signature.py
-│
-├── scripts/
-│   ├── __init__.py
-│   ├── send_github_commit_webhook.py
-│   ├── send_test_webhook.py
-│   ├── test_github_client.py
-│   └── test_ollama.py
-│
-├── tests/
-│   ├── test_signature.py
-│   └── test_case_02_payment_api.py
-│
-├── .env.example
-├── .gitignore
-├── PROJECT_STATUS.md
-├── README.md
-└── requirements.txt
+    E --> J[GitHub REST API]
+    H --> K[Local Ollama Model]
 ```
 
-### Responsibilities of the main files and folders
+**Key change:** Dependencies are now injected into services instead of being instantiated within business logic. The `WebhookService` orchestrates the workflow, while GitHub communication, AI review, and persistence are handled by dedicated components.
 
-#### `app/main.py` — Application entry point
+## 3. What Was Implemented?
 
-Creates the FastAPI application and registers the API routers.
+| Component | Implementation |
+|---|---|
+| **Dependency Injection** | Centralized providers in `app/dependencies/services.py` |
+| **WebhookService** | Injects `ReviewRepository`, `GitHubClientFactory`, and `ReviewService` |
+| **ReviewService** | Dedicated review-processing service with injected `OllamaClient` |
+| **Pydantic Models** | Structured and validated webhook, response, and review models |
+| **Type Safety** | Typed internal workflow data and restricted status/severity values |
+| **Repository Pattern** | Isolated database operations, persistence, and transaction handling |
 
-#### `app/api/` — API routes
+## 4. Verification
 
-- `github_webhook.py`: Receives GitHub webhook events and coordinates the request-processing flow.
-- `health.py`: Exposes a health endpoint for checking whether the application is running.
+| Check | Result |
+|---|---|
+| Compilation | Passed |
+| Automated tests | **18/18 passed** |
+| Database persistence tests | Passed |
+| Duplicate webhook handling | Passed |
+| Transaction rollback | Passed |
+| `git diff --check` | Passed |
 
-#### `app/integrations/` — External integrations
+## 5. AST-Aware Code Chunking
 
-- `github_client.py`: Communicates with the GitHub REST API to retrieve commit information and changed-file content.
+### What Needed Improvement?
 
-#### `app/review/` — Review logic
+Processing large source files as arbitrary text chunks can split functions, classes, or other logical code blocks. This can cause the AI reviewer to lose important context and make it harder to identify the correct source line numbers.
 
-- `orchestrator.py`: Coordinates file selection, review execution, and collection of review results.
-- `ollama_client.py`: Communicates with the local Ollama API and extracts the model's review response.
+### What Was Implemented?
 
-#### `app/security/` — Security utilities
+Introduced **AST-aware code chunking** to make large-file processing more structure-aware.
 
-- `webhook_signature.py`: Verifies the webhook signature using HMAC-SHA256.
+| Component | Implementation |
+|---|---|
+| **AST Parsing** | Uses Python's Abstract Syntax Tree to understand source-code structure |
+| **Code Structure** | Identifies logical code units such as functions, classes, and methods |
+| **Chunking** | Uses code structure when dividing large files into reviewable chunks |
+| **Line Number Tracking** | Preserves original source line references for review findings |
+| **Fallback Handling** | Handles cases where AST-based parsing is unavailable or unsuccessful |
 
-#### `app/config.py` — Application configuration
+**Key improvement:** Instead of relying only on arbitrary text boundaries, code is divided with greater awareness of its logical structure. This helps retain relevant context and improves the accuracy of line references in AI-generated findings.
 
-Loads the application's environment-based configuration, including the settings required by the integrations and webhook processing.
+## 6. Docker Containerisation
 
-#### `scripts/` — Development and integration test utilities
+### What Needed Improvement?
 
-- `send_github_commit_webhook.py`: Sends a signed, simulated push event to the local application.
-- `send_test_webhook.py`: Exercises webhook filtering with a test event.
-- `test_github_client.py`: Tests the GitHub client independently.
-- `test_ollama.py`: Tests the Ollama client independently.
+The application and its AI model previously depended on local development processes. A containerised setup was needed to provide a consistent way to run the API and Ollama together.
 
-#### `tests/` — Test cases and fixtures
+### What Was Implemented?
 
-- `test_signature.py`: Contains automated tests for webhook signature verification.
-- `test_case_02_payment_api.py`: Contains an intentionally vulnerable payment API fixture for demonstrating AI-assisted code review. It is not a production payment implementation.
+Containerised Checkmate using Docker and Docker Compose, with the API and Ollama running as separate services.
 
-#### `.env.example`
+| Component | Implementation |
+|---|---|
+| **Dockerfile** | Builds the FastAPI application using a Python 3.14 slim image |
+| **Docker Compose** | Manages the API and Ollama services together |
+| **API Container** | Runs FastAPI using Uvicorn on port `8000` |
+| **Ollama Container** | Runs the local AI model independently |
+| **Service Communication** | API communicates with Ollama through Docker's internal service network |
+| **Persistent Database** | Uses a Docker volume to preserve SQLite database files |
+| **Persistent Model Storage** | Uses a separate Docker volume for Ollama models |
+| **Health Checks** | Checks Ollama availability before starting the API service |
+| **Database Migrations** | Applies Alembic migrations during API container startup |
+| **Docker Ignore** | Excludes local databases, environment files, virtual environments, and unnecessary files from the build context |
 
-Provides a template for the environment variables required to configure a local instance.
+### Docker Architecture
 
-#### `.env`
-
-Stores local environment-specific settings and secrets. This file should remain local and must not be committed to Git.
-
-#### `requirements.txt`
-
-Lists the Python dependencies needed by the application.
-
----
-
-## 6. Prerequisites
-
-Before running Checkmate, ensure the following are available:
-
-- Python installed on your system.
-- Git installed and configured.
-- A local Ollama installation.
-- A code-capable Ollama model downloaded.
-- Access to the GitHub repository whose commits you want to review.
-- A configured `.env` file with the values required by the application.
-
-The current development setup uses the `qwen2.5-coder:3b` model.
-
----
-
-## 7. Installation and Setup
-
-### Step 1: Clone the repository
-
-```bash
-git clone https://github.com/aryadoshii-nusummit/checkmate-application.git
-cd checkmate-application
+```mermaid
+flowchart TD
+    A[GitHub Webhook] --> B[Docker API Container]
+    subgraph Docker Compose
+        B --> C[FastAPI Application]
+        C --> D[AST-Aware Code Chunking]
+        D --> E[ReviewService]
+        E --> F[Ollama Container]
+        C --> G[Async SQLAlchemy]
+        G --> H[(Persistent SQLite Volume)]
+        F --> I[(Persistent Ollama Model Volume)]
+    end
 ```
 
-### Step 2: Create a virtual environment
+### Challenges and Resolutions
 
-On Windows PowerShell:
+| Challenge | Resolution |
+|---|---|
+| Webhook requests initially reached an existing local API process instead of Docker | Identified and stopped the conflicting local Uvicorn process |
+| Ollama inference timed out on the CPU-only machine | Optimised the system prompt and reduced the maximum generated tokens |
+| Database and model data needed to survive container restarts | Configured persistent Docker volumes |
+| API startup depended on Ollama availability | Added an Ollama health check and service dependency |
 
-```powershell
-python -m venv .venv
-```
+### Docker Verification
 
-Activate it:
+| Check | Result |
+|---|---|
+| Docker image build | Passed |
+| API container startup | Passed |
+| Ollama container health | Healthy |
+| API health endpoint | Passed |
+| GitHub webhook simulation | **HTTP 200** |
+| AI code review | Completed successfully |
+| Files reviewed | **1** |
+| Files skipped | **0** |
+| Database persistence | Verified |
+| Review runs stored in Docker database | **1** |
+| File reviews stored in Docker database | **1** |
 
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
+**End-to-end verification:** A simulated GitHub push event successfully reached the Docker API, triggered an AI code review through Ollama, and persisted the review results in the Docker-managed SQLite database.
 
-If PowerShell blocks script activation, you can use the environment's Python executable directly instead:
+## Outcome
 
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
+The refactoring addresses the manager's feedback by introducing a cleaner dependency-injected architecture, separating service responsibilities, enforcing structured data models, and isolating database operations.
 
-### Step 3: Install dependencies
+The subsequent improvements extend the application with AST-aware processing for large source files and Docker-based deployment of the API and AI model.
 
-If the virtual environment is activated:
+## 7. Additional Engineering Improvements
 
-```bash
-python -m pip install -r requirements.txt
-```
+| Component | Implementation |
+|---|---|
+| **Async Database** | Migrated database operations to asynchronous SQLAlchemy with `AsyncSession` and `aiosqlite` |
+| **Structured Logging** | Added JSON logging with timestamps, log levels, and GitHub delivery ID correlation |
+| **Error Handling** | Audited exception handling across API, services, GitHub, Ollama, and repository layers |
+| **CI Pipeline** | Added GitHub Actions for Ruff linting, formatting checks, and pytest |
 
-### Step 4: Configure environment variables
+## 8. Latest Verification
 
-Create a local `.env` file by copying the example:
+| Check | Result |
+|---|---|
+| Automated tests | **42 passed** |
+| Ruff lint | Passed |
+| Ruff formatting | Passed |
+| Git whitespace check | Passed |
+| Structured logging | Verified |
+| Webhook end-to-end processing | Passed |
 
-```powershell
-Copy-Item .env.example .env
-```
+**Latest commit:** `db7cdea` — `feat: complete engineering improvements and async refactoring`
 
-Edit `.env` and supply the required values for your environment. Refer to `.env.example` and `app/config.py` for the actual setting names and expected formats.
+## Updated Outcome
 
-Do not copy real secrets into `.env.example` or commit `.env` to GitHub.
+Checkmate now includes asynchronous database integration, structured logging, improved error handling, and automated CI checks, building on the existing dependency injection, Pydantic models, AST-aware chunking, and Docker architecture.
 
-### Step 5: Install and start Ollama
+**All 42 automated tests pass, and the latest changes are committed locally.**
 
-Install Ollama from its official website:
+**Latest implementations completed and verified.**
 
-https://ollama.com/
-
-Download the model used for development:
-
-```bash
-ollama pull qwen2.5-coder:3b
-```
-
-Ollama normally exposes its local API at:
-
-```text
-http://localhost:11434
-```
-
-Ensure Ollama is running and the model is available before triggering a code review.
-
----
-
-## 8. Configuration
-
-Checkmate uses environment variables to separate machine-specific settings and secrets from application code.
-
-The `.env.example` file is the reference template for local configuration.
-
-Typical configuration categories include:
-
-- GitHub repository, branch, and commit settings for test scenarios.
-- GitHub API authentication settings, if required by the current client configuration.
-- The GitHub webhook secret used to verify incoming signatures.
-- Ollama's local API endpoint and model selection.
-- HTTP timeout settings for longer AI review requests.
-
-Use the exact variable names documented in `.env.example` and loaded by `app/config.py`. Do not assume that every optional setting is enabled in every configuration.
-
-### Security reminder
-
-Never publish GitHub tokens, webhook secrets, or other credentials. Keep them in `.env` or a suitable secret-management system and ensure they are excluded by `.gitignore`.
-
----
-
-## 9. Running the Application
-
-Open a terminal in the project directory and activate the virtual environment.
-
-Start the FastAPI server:
-
-```bash
-python -m uvicorn app.main:app --reload
-```
-
-The local application will normally be available at:
-
-```text
-http://127.0.0.1:8000
-```
-
-The `--reload` option is intended for development. It automatically restarts the server when source files change.
-
-### Interactive API documentation
-
-FastAPI typically exposes interactive documentation at:
-
-```text
-http://127.0.0.1:8000/docs
-```
-
-Use the documented endpoints to inspect the application's available API routes.
-
-Keep the server running while you execute the webhook simulation scripts in a second terminal.
-
----
-
-## 10. Testing the Workflow
-
-Checkmate includes utilities for testing individual integrations and the end-to-end local webhook flow.
-
-### Test the GitHub client
-
-```bash
-python -m scripts.test_github_client
-```
-
-This utility exercises GitHub commit retrieval independently of the webhook simulation.
-
-### Test the Ollama client
-
-```bash
-python -m scripts.test_ollama
-```
-
-This utility checks communication with the local Ollama model.
-
-### Test webhook filtering
-
-```bash
-python -m scripts.send_test_webhook
-```
-
-This utility sends a test webhook designed to exercise the configured branch or event filters.
-
-### Run the end-to-end local webhook simulation
-
-With the FastAPI server running in a separate terminal:
-
-```bash
-python -m scripts.send_github_commit_webhook
-```
-
-This script builds and signs a simulated GitHub push payload, sends it to the local webhook endpoint, and prints the resulting response.
-
-The script depends on the appropriate test repository, branch, commit, webhook secret, and other required configuration being present in `.env`.
-
-### Run the automated signature tests
-
-```bash
-python -m pytest tests/test_signature.py -v
-```
-
-If pytest is not installed in the environment, install it before running this command.
-
-### Test the review fixture
-
-`tests/test_case_02_payment_api.py` is a deliberately insecure sample used to demonstrate what Checkmate may flag during a code review. It is a review target, not a test that should be deployed as a real payment service.
-
----
-
-## 11. API Endpoints
-
-| Endpoint | Method | Purpose |
-|---|---|---|
-| `/health` | `GET` | Health check, as registered by the health router |
-| `/webhooks/github` | `POST` | Receives GitHub webhook events |
-
-The health route's exact response format is defined in `app/api/health.py`.
-
-The webhook endpoint expects a GitHub-compatible webhook request, including the relevant signature header. Its response reports the outcome of processing the event, including review information or filtering results as implemented by the application.
-
-Check `/docs` while the application is running for the registered paths and their current request and response schemas.
-
----
-
-## 12. Security Considerations
-
-Security is an important focus of Checkmate, but the application is still a prototype.
-
-### Webhook signature verification
-
-The application verifies `X-Hub-Signature-256` against the raw request body using the configured shared secret and HMAC-SHA256.
-
-Signature verification helps detect requests that do not have a valid signature for the configured secret. It should be complemented by appropriate webhook configuration, delivery checks, and operational controls.
-
-### Secrets and configuration
-
-- Do not commit `.env`.
-- Do not place live credentials in source files or example configuration.
-- Use appropriately scoped credentials when authentication is needed.
-- Rotate any credential that has been exposed.
-
-### AI-generated findings
-
-An AI review is not proof that a vulnerability exists or that code is safe.
-
-The model may:
-
-- Report an issue that is not present in the code.
-- Miss a genuine vulnerability.
-- Misunderstand surrounding application context.
-- Produce inconsistent recommendations.
-
-Treat its output as a list of suggestions for human verification. Findings should be checked against the actual source code and application requirements.
-
-### Vulnerable test fixture
-
-The payment API fixture is intentionally insecure for review demonstrations. It must not be used as a real payment implementation or deployed as a production service.
-
-### Development server
-
-Uvicorn's `--reload` option is for local development, not production deployment. A production setup would require additional deployment, access-control, logging, monitoring, and security considerations.
-
----
-
-## 13. Current Limitations
-
-The current implementation is a working prototype and has the following limitations:
-
-- Review quality depends on the local model and the quality of the prompt.
-- Model responses can contain false positives or false negatives.
-- Large files or complex changes may require more processing time and careful timeout configuration.
-- The current flow is designed around webhook-triggered review and does not yet provide a full review dashboard.
-- A database-backed review history is not currently part of the documented project structure.
-- The application does not replace a complete security testing pipeline, static analysis, or human review.
-- The current code structure may be reorganized to match the agreed project architecture.
-
----
-
-## 14. Future Improvements
-
-Potential future enhancements include:
-
-- Posting review summaries directly to GitHub pull requests or commit discussions.
-- Producing more structured findings with severity, file, line number, and remediation suggestions.
-- Adding safeguards against unsupported or hallucinated findings.
-- Introducing a persistent database for review history and execution status.
-- Supporting configurable file exclusions and review policies.
-- Adding stronger automated integration and end-to-end tests.
-- Improving timeout handling, retries, and error reporting.
-- Adding structured logging and observability.
-- Supporting deployment beyond a local development environment.
-
-These are planned improvements, not claims about currently implemented functionality.
-
----
-
-## 15. Architecture and Folder Structure Alignment
-
-**Status: To be discussed and implemented following manager feedback.**
-
-The current implementation uses an `app/` package containing API routes, integrations, review logic, security utilities, and configuration.
-
-The proposed organizational direction is to align the project with the following responsibility-based structure:
-
-```text
-checkmate_application/
-│
-├── main/          # Application entry point
-├── api/           # HTTP endpoints and route handlers
-├── services/      # Application logic and external integrations
-├── database/      # Database access and persistence, when introduced
-├── constants/     # Shared static values and constants
-├── config/        # Application configuration
-│
-├── scripts/       # Development and integration test utilities
-├── tests/         # Automated tests and review fixtures
-│
-├── .env.example
-├── .gitignore
-├── README.md
-└── requirements.txt
-```
-
-This is a **proposed target structure**, not the current directory layout.
-
-The exact responsibilities and placement of modules will be reviewed with the manager before making the changes. In particular:
-
-- Existing API route handlers will be mapped to the API layer.
-- Review orchestration and integration logic will be mapped to the services layer.
-- Configuration and shared constants will be separated where appropriate.
-- A database layer will be introduced if and when persistence is required.
-- The application entry point and imports will be updated as needed during an approved migration.
-
-The reorganization will preserve existing application behavior as far as possible, with appropriate import updates and regression tests to ensure the webhook-to-review workflow continues to work.
-
----
-
-## 16. Project Summary
-
-Checkmate demonstrates an end-to-end approach to AI-assisted code review using GitHub webhooks, FastAPI, the GitHub REST API, and a locally hosted Ollama model.
-
-Its current focus is to establish the core workflow, keep responsibilities separated, and provide a foundation for further improvements.
-
-The next architectural step is to review the proposed folder structure with the manager and then implement the agreed changes carefully, without disrupting the existing functionality.
-
-**Repository:** https://github.com/aryadoshii-nusummit/checkmate-application
+*Temporary implementation documentation — to be replaced by the final README.*
