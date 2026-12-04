@@ -14,6 +14,7 @@ from app.models.github import (
 from app.models.review import ReviewResult
 from app.services.code_chunker import CodeChunk, chunk_code
 from app.services.ollama_service import OllamaClient
+from app.services.repository_context import build_repository_context
 
 logger = logging.getLogger(__name__)
 
@@ -119,7 +120,6 @@ def _merge_review_results(
 
 def _format_review_report(result: ReviewResult) -> str:
     """Convert a validated review result into a readable Markdown report."""
-
     sections = [
         "## Review Summary",
         result.summary,
@@ -169,7 +169,6 @@ def _format_review_report(result: ReviewResult) -> str:
 
 def _count_findings(result: ReviewResult) -> dict[str, int]:
     """Calculate consistent issue, warning, and suggestion totals."""
-
     issues = sum(
         _enum_value(finding.severity) in {"CRITICAL", "HIGH", "MEDIUM"}
         for finding in result.findings
@@ -201,9 +200,9 @@ class ReviewService:
         self,
         path: str,
         content: str,
+        repository_context: str = "",
     ) -> ReviewResult:
         """Review all chunks of a file and combine their results."""
-
         chunks = chunk_code(
             file_path=path,
             code=content,
@@ -225,12 +224,16 @@ class ReviewService:
                 chunk.end_line,
             )
 
+            combined_context = "\n\n".join(
+                part for part in (chunk.context, repository_context) if part
+            )
+
             try:
                 result = await self.ollama_client.review_code(
                     file_path=path,
                     code=chunk.code,
                     start_line=chunk.start_line,
-                    context=chunk.context,
+                    context=combined_context,
                 )
             except Exception:
                 logger.exception(
@@ -255,10 +258,10 @@ class ReviewService:
         Review eligible files from a GitHub commit.
 
         Large files are split into bounded source chunks. Their results
-        are consolidated into one review per file. Files that cannot
-        be reviewed are reported explicitly.
+        are consolidated into one review per file. Related changed files
+        provide bounded repository context. Files that cannot be reviewed
+        are reported explicitly.
         """
-
         reviews: list[ReviewFileResult] = []
         skipped_files: list[SkippedFileResult] = []
 
@@ -294,10 +297,17 @@ class ReviewService:
                 )
                 continue
 
+            repository_context = build_repository_context(
+                file_path=path,
+                content=content,
+                files=files,
+            )
+
             try:
                 result = await self._review_file_chunks(
                     path=path,
                     content=content,
+                    repository_context=repository_context,
                 )
             except Exception:
                 logger.exception(
