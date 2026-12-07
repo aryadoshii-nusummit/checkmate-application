@@ -13,9 +13,6 @@ The project goes beyond simply sending code to an LLM. It incorporates a modular
 
 ## 1. What Checkmate Does
 
-<details>
-<summary><b>Core capabilities</b></summary>
-
 | Capability | Description |
 |---|---|
 | GitHub Integration | Automatically receives push events through GitHub Webhooks |
@@ -30,8 +27,6 @@ The project goes beyond simply sending code to an LLM. It incorporates a modular
 | Async Architecture | Uses asynchronous database and external API operations |
 | Containerization | Runs the API and AI infrastructure through Docker Compose |
 | Automated Quality | Includes pytest, Ruff, Alembic checks, and GitHub Actions CI |
-
-</details>
 
 ## 2. Technology Stack
 
