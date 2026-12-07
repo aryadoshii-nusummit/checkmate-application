@@ -52,32 +52,84 @@ The project goes beyond simply sending code to an LLM. It incorporates a modular
 
 ## 3. System Architecture
 
-Checkmate follows a layered, dependency-injected architecture. Each major responsibility is separated into its own component, making the application easier to test, maintain, and extend.
+Checkmate follows a **layered, dependency-injected architecture** that separates webhook handling, business logic, AI processing, external integrations, and database persistence.
 
 ```mermaid
-flowchart TD
-    A["Developer Pushes Code"] --> B["GitHub Webhook"]
-    B --> C["FastAPI Endpoint"]
-    C --> D["Signature Verification"]
-    D --> E["Event & Branch Filtering"]
-    E --> F["WebhookService"]
+flowchart TB
+    DEV["Developer Pushes Commit"]
+    GH["GitHub Webhook"]
 
-    F --> G["Duplicate Delivery Check"]
-    G --> H["GitHub Client"]
-    H --> I["Commit & Changed Files"]
+    subgraph APP["CHECKMATE APPLICATION"]
+        API["FastAPI Webhook Endpoint"]
+        VERIFY["Webhook Verification<br/>HMAC • Event • Branch"]
+        DI["Dependency Injection"]
+        WS["WebhookService"]
 
-    I --> J["ReviewService"]
-    J --> K["Code Chunker"]
-    K --> L["Repository Context Builder"]
-    L --> M["OllamaClient"]
-    M --> N["Qwen2.5-Coder"]
+        subgraph PROCESSING["AI REVIEW PIPELINE"]
+            RS["ReviewService"]
+            CH["AST-Aware Code Chunker"]
+            CTX["Repository Context Builder"]
+            OLLAMA_CLIENT["OllamaClient"]
+            RESULT["Structured Review Results"]
 
-    N --> O["Structured Review Results"]
-    O --> P["ReviewRepository"]
-    P --> Q[("SQLite Database")]
+            RS --> CH
+            CH --> CTX
+            CTX --> OLLAMA_CLIENT
+            OLLAMA_CLIENT --> RESULT
+        end
 
-    F --> R["Webhook Response"]
+        subgraph PERSISTENCE["DATA PERSISTENCE"]
+            REPO["ReviewRepository"]
+            DB[("SQLite Database<br/>Async SQLAlchemy")]
+            REPO --> DB
+        end
+
+        API --> VERIFY
+        API --> DI
+        DI -. "Injects dependencies" .-> WS
+        VERIFY --> WS
+        WS --> RS
+        WS --> REPO
+        RESULT --> WS
+    end
+
+    subgraph EXTERNAL["EXTERNAL SERVICES"]
+        GITHUB_API["GitHub REST API"]
+        OLLAMA["Ollama Runtime"]
+        MODEL["Qwen2.5-Coder 3B"]
+        OLLAMA --> MODEL
+    end
+
+    DEV --> GH --> API
+    WS <--> GITHUB_API
+    OLLAMA_CLIENT <--> OLLAMA
+    WS --> RESPONSE["Webhook Response"]
+
+    classDef external fill:#e9f2ff,stroke:#3975b9,color:#163b65
+    classDef core fill:#e8f5ec,stroke:#398456,color:#174d2c
+    classDef storage fill:#fff2db,stroke:#c38b2d,color:#68450d
+
+    class GITHUB_API,OLLAMA,MODEL external
+    class WS,RS,CH,CTX,OLLAMA_CLIENT,RESULT core
+    class REPO,DB storage
 ```
+
+### Component Responsibilities
+
+| Component | Responsibility |
+|---|---|
+| **FastAPI + Verification** | Receives webhooks and validates signatures, events, and branches |
+| **Dependency Injection** | Provides required services and dependencies |
+| **WebhookService** | Coordinates duplicate checks, commit retrieval, reviews, and persistence |
+| **GitHub Client** | Retrieves commit details and changed files |
+| **ReviewService** | Orchestrates code analysis and AI review generation |
+| **Code Chunker** | Splits code into logical, manageable sections |
+| **Repository Context Builder** | Identifies related files and supplies cross-file context |
+| **OllamaClient** | Communicates with the locally hosted AI model |
+| **ReviewRepository** | Handles asynchronous database queries and transactions |
+| **Pydantic Models** | Validate and structure application data and review results |
+
+**Architecture benefits:** Modular design, dependency isolation, testability, repository-aware analysis, reliable persistence, and extensibility.
 
 ### Architectural responsibilities
 
