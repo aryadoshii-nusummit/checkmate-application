@@ -425,114 +425,7 @@ This makes the development environment more reproducible and reduces manual setu
 
 ---
 
-## 7. Engineering Quality and Maintainability
-
-The implementation also incorporated the engineering improvements identified during manager reviews.
-
-| Manager's improvement area | Checkmate implementation |
-|---|---|
-| Better separation of concerns | Service and repository architecture |
-| Dependency management | Explicit dependency injection |
-| Scalable database interaction | Async SQLAlchemy |
-| Database version control | Alembic migrations |
-| Large-file review handling | AST-aware code chunking |
-| Better AI context | Repository-aware multi-file reviews |
-| Typed application data | Pydantic models |
-| Reliable webhook processing | Signature validation and duplicate protection |
-| Error handling | Explicit exception translation and recovery |
-| Observability | Structured logging and delivery tracking |
-| Containerization | Dockerfile and Docker Compose |
-| Reproducible AI setup | Automatic Ollama model provisioning |
-| Automated quality assurance | pytest and Ruff |
-| Continuous integration | GitHub Actions |
-| Regression protection | Unit and integration tests |
-
-### Additional engineering improvements
-
-- GitHub API error handling for HTTP failures, connection failures, timeouts, and invalid JSON.
-- Ollama service error handling and response validation.
-- Separation of database initialization from application startup.
-- Explicit rollback and transaction boundaries.
-- Consistent JSON defaults and typed data structures.
-- Testable service boundaries using mocked dependencies.
-- Controlled handling of concurrent webhook recovery failures.
-
----
-
-## 8. Testing and Continuous Integration
-
-Testing was expanded alongside the architectural changes rather than being left until the end.
-
-### Test coverage areas
-
-| Area | What is tested |
-|---|---|
-| Webhooks | Event processing, duplicate handling, failure paths |
-| GitHub client | API errors, timeouts, connection failures, invalid JSON |
-| Ollama service | Review requests and response extraction |
-| Code chunker | AST boundaries, fallback, line numbers, oversized code |
-| Repository context | Related-file discovery and bounded context |
-| Review service | Chunk orchestration and review aggregation |
-| Review repository | Persistence, transactions, rollback, duplicate recovery |
-| Logging | Structured logging behavior |
-| Database | Async session and repository behavior |
-
-### Latest verified quality gate
-
-<details>
-<summary><b>Expand final verification results</b></summary>
-
-| Quality check | Result |
-|---|---|
-| Ruff lint | <b>Passed</b> |
-| Ruff formatting | <b>49 files already formatted</b> |
-| pytest | <b>61 passed</b> |
-| Alembic consistency | <b>No new upgrade operations detected</b> |
-| Git diff check | <b>Passed</b> |
-| GitHub Actions | <b>Passed</b> |
-
-Latest full test run:
-
-```text
-61 passed in 3.91s
-```
-
-Latest pushed implementation commit:
-
-```text
-1fa1aca fix: harden duplicate webhook recovery
-```
-
-</details>
-
-### CI workflow
-
-The GitHub Actions workflow runs:
-
-```mermaid
-flowchart TD
-    A["Push / Pull Request"] --> B["Install Python Dependencies"]
-    B --> C["Ruff Lint"]
-    C --> D["Ruff Format Check"]
-    D --> E["Run pytest"]
-    E --> F["CI Passed"]
-```
-
-This ensures that new changes are checked automatically before integration.
-
----
-
-## 9. API Endpoints
-
-| Endpoint | Method | Description |
-|---|---|---|
-| `/health` | GET | Application health check |
-| `/webhooks/github` | POST | Receives and processes GitHub push events |
-| `/docs` | GET | Interactive FastAPI documentation |
-
----
-
-## 10. Getting Started
+## 7. Getting Started
 
 ### Prerequisites
 
@@ -583,7 +476,7 @@ Named volumes preserve database and model data across normal shutdowns.
 
 ---
 
-## 11. Configuration and Review Output
+## 8. Configuration and Review Output
 
 The `.env.example` file documents the application's configurable settings, including:
 
@@ -613,7 +506,7 @@ AI-generated results are advisory and should be validated by developers before c
 
 ---
 
-## 12. Current Project Status
+## 9. Current Project Status
 
 <badge color="success">Core implementation verified</badge>
 
@@ -644,7 +537,7 @@ Checkmate has completed its major engineering implementation and verification mi
 
 ---
 
-## 13. Final Project Overview
+## 10. Final Project Overview
 
 Checkmate evolved from a basic webhook-driven AI review concept into a structured code-review platform with a strong engineering foundation.
 
