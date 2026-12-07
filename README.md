@@ -7,8 +7,7 @@ Built with **FastAPI, Python, GitHub Webhooks, Ollama, and asynchronous SQLAlche
 
 The project goes beyond simply sending code to an LLM. It incorporates a modular service architecture, AST-aware code chunking, cross-file context, reliable database persistence, duplicate webhook protection, Docker-based deployment, and automated testing.
 
-> **The goal:** Build a reliable, extensible code-review pipeline that understands more than individual code snippets and integrates naturally into a developer's GitHub workflow.
-
+The vision: Turn every GitHub push into an opportunity to catch issues early, improve code quality, and build better software!
 ---
 
 ## 1. What Checkmate Does
