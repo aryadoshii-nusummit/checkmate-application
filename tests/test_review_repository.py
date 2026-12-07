@@ -1,5 +1,7 @@
 """Tests for Checkmate review-result persistence."""
 
+from unittest.mock import AsyncMock
+
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -150,6 +152,26 @@ async def test_rolls_back_run_when_file_review_insert_fails(db_session):
 
     assert run_count == 0
     assert file_review_count == 0
+
+
+@pytest.mark.anyio
+async def test_preserves_integrity_error_when_duplicate_recovery_lookup_fails(
+    db_session,
+):
+    repository = ReviewRepository(db_session)
+    lookup_error = RuntimeError("Database lookup unavailable")
+
+    repository.get_by_delivery_id = AsyncMock(side_effect=[None, lookup_error])
+    db_session.flush = AsyncMock(
+        side_effect=IntegrityError("INSERT", {}, Exception("constraint failure"))
+    )
+    db_session.rollback = AsyncMock()
+
+    with pytest.raises(IntegrityError) as exc_info:
+        await save_sample_run(repository)
+
+    assert exc_info.value.__cause__ is lookup_error
+    db_session.rollback.assert_awaited_once()
 
 
 @pytest.mark.anyio

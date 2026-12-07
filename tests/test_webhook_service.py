@@ -16,7 +16,10 @@ from sqlalchemy.pool import StaticPool
 import app.services.webhook_service as webhook_service_module
 from app.database.base import Base
 from app.models.github import WebhookVerification
-from app.repositories import ReviewRepository
+from app.repositories.review_repository import (
+    DuplicateDeliveryError,
+    ReviewRepository,
+)
 from app.services.ollama_service import OllamaClient
 from app.services.review_service import ReviewService
 from app.services.webhook_service import (
@@ -182,7 +185,6 @@ def anyio_backend():
 @pytest.fixture
 async def db_session(anyio_backend):
     """Provide an isolated asynchronous in-memory database."""
-
     engine = create_async_engine(
         "sqlite+aiosqlite:///:memory:",
         poolclass=StaticPool,
@@ -286,3 +288,44 @@ async def test_duplicate_delivery_returns_saved_review_without_reprocessing(db_s
 
     github_mock.assert_not_called()
     review_mock.assert_not_awaited()
+
+
+@pytest.mark.anyio
+async def test_duplicate_recovery_lookup_failure_returns_server_error(db_session):
+    """A failed concurrent-duplicate lookup should return a controlled 500."""
+    verification = make_verification()
+    commit_response = make_commit_response()
+    github_context, _ = make_github_context(commit_response)
+
+    service = make_webhook_service(db_session)
+
+    # Inject the mocked GitHub context directly to prevent real API requests.
+    service.github_client_factory = lambda: github_context
+
+    lookup_error = RuntimeError("Database lookup unavailable")
+
+    service.review_repository.get_by_delivery_id = AsyncMock(
+        side_effect=[None, lookup_error]
+    )
+    service.review_repository.save_review_run = AsyncMock(
+        side_effect=DuplicateDeliveryError("Concurrent duplicate")
+    )
+
+    review_result = {
+        "reviewed_file_count": 0,
+        "skipped_file_count": 0,
+        "reviews": [],
+        "skipped_files": [],
+    }
+
+    with patch(
+        "app.services.review_service.ReviewService.review_commit_files",
+        new_callable=AsyncMock,
+        return_value=review_result,
+    ):
+        with pytest.raises(WebhookProcessingError) as exc_info:
+            await service.process_webhook(verification)
+
+    assert exc_info.value.status_code == 500
+    assert "Could not verify whether the concurrent delivery" in (exc_info.value.detail)
+    assert exc_info.value.__cause__ is lookup_error

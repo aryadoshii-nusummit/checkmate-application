@@ -121,7 +121,15 @@ class ReviewRepository:
             await self.db.rollback()
 
             # Another concurrent webhook may have inserted this delivery.
-            existing = await self.get_by_delivery_id(delivery_id)
+            # Preserve the original integrity error if recovery lookup fails.
+            try:
+                existing = await self.get_by_delivery_id(delivery_id)
+            except Exception as lookup_exc:
+                logger.exception(
+                    "Could not verify delivery after integrity error: %s",
+                    delivery_id,
+                )
+                raise exc from lookup_exc
 
             if existing is not None:
                 raise DuplicateDeliveryError(

@@ -241,11 +241,21 @@ class WebhookService:
             )
 
         except DuplicateDeliveryError:
-            # Another request may have completed the same delivery
-            # between the initial lookup and the database insert.
-            existing_run = await self.review_repository.get_by_delivery_id(
-                verification.delivery_id
-            )
+            # Another request may have completed the same delivery.
+            # Protect the recovery lookup against database failures.
+            try:
+                existing_run = await self.review_repository.get_by_delivery_id(
+                    verification.delivery_id
+                )
+            except Exception as exc:
+                logger.exception(
+                    "Could not verify concurrent delivery %s",
+                    verification.delivery_id,
+                )
+                raise WebhookProcessingError(
+                    500,
+                    "Could not verify whether the concurrent delivery was processed.",
+                ) from exc
 
             if existing_run is not None:
                 return self._build_duplicate_response(existing_run)
