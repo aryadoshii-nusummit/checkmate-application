@@ -30,7 +30,7 @@ These issues provide a practical test case for evaluating Checkmate's ability to
 
 The complete source file reviewed by Checkmate is included in this folder:
 
-[`test_case_02_payment_api.py`](./test_case_02_payment_api.py)
+[`payment_api_vulnerable_example.py`](./payment_api_vulnerable_example.py)
 
 The file contains 74 lines and implements the intentionally vulnerable payment endpoint.
 
@@ -54,7 +54,7 @@ The script sends a simulated GitHub push event to the running Checkmate applicat
 | Branch | `main` |
 | Commit | `34a7c6b5d129024befbf8761b975fd6b6736fab0` |
 | Commit title | `test: add vulnerable payment API for Checkmate review` |
-| Changed file | `test_case_02_payment_api.py` |
+| Changed file | `payment_api_vulnerable_example.py` |
 | AI model | `qwen2.5-coder:3b` |
 | HTTP response | `200 OK` |
 | Review status | `accepted` |
