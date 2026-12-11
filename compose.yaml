@@ -1,0 +1,64 @@
+﻿
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: checkmate-api
+
+    restart: unless-stopped
+
+    env_file:
+      - .env
+
+    environment:
+      DATABASE_URL: sqlite:////app/data/checkmate.db
+      OLLAMA_BASE_URL: http://ollama:11434
+
+    ports:
+      - "8000:8000"
+
+    volumes:
+      - checkmate_data:/app/data
+
+    depends_on:
+      ollama-model:
+        condition: service_completed_successfully
+
+  ollama:
+    image: ollama/ollama:latest
+
+    container_name: checkmate-ollama
+
+    restart: unless-stopped
+
+    volumes:
+      - ollama_data:/root/.ollama
+
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  ollama-model:
+    image: ollama/ollama:latest
+
+    container_name: checkmate-ollama-model-init
+
+    restart: "no"
+
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+
+    command: ["pull", "qwen2.5-coder:3b"]
+
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+volumes:
+  checkmate_data:
+  ollama_data:

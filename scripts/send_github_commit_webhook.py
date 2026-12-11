@@ -114,7 +114,7 @@ print()
 try:
     # Send the request to FastAPI.
     # Allow up to 300 seconds for the full review response.
-    with urllib.request.urlopen(request, timeout=300) as response:
+    with urllib.request.urlopen(request, timeout=900) as response:
         # Read the response bytes and convert them to a string.
         response_body = response.read().decode("utf-8")
 
