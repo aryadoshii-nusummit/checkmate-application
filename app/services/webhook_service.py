@@ -11,6 +11,7 @@ from app.models.github import (
     WebhookVerification,
 )
 from app.repositories import DuplicateDeliveryError, ReviewRepository
+from app.services.github_issue_service import GitHubIssueService
 from app.services.github_service import GitHubAPIError, GitHubClient
 from app.services.review_service import ReviewService
 
@@ -46,6 +47,7 @@ class WebhookService:
         self.review_repository = review_repository
         self.github_client_factory = github_client_factory
         self.review_service = review_service
+        self.github_issue_service = GitHubIssueService(github_client_factory)
 
     @staticmethod
     def _build_duplicate_response(
@@ -274,6 +276,20 @@ class WebhookService:
                 500,
                 "The review completed, but its results could not be saved.",
             ) from exc
+
+        # Create GitHub Issues only after the review is persisted.
+        try:
+            created_issues = await self.github_issue_service.create_issues(
+                repository=commit_data["repository"],
+                commit_sha=commit_data["commit"],
+                reviews=review_result["reviews"],
+            )
+            logger.info("Created %d GitHub issues", created_issues)
+        except Exception:
+            logger.exception(
+                "GitHub issue publishing failed for delivery %s",
+                verification.delivery_id,
+            )
 
         logger.info(
             "Review persisted: delivery=%s reviewed=%d skipped=%d status=%s",

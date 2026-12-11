@@ -153,6 +153,76 @@ async def test_successful_webhook_processing(db_session):
 
 
 @pytest.mark.anyio
+async def test_issue_publishing_failure_does_not_fail_saved_review(
+    db_session, monkeypatch
+):
+    """A valid push should fetch the commit and invoke the review service."""
+
+    # Track whether the review was successfully persisted.
+    original_save = ReviewRepository.save_review_run
+    save_calls = 0
+
+    async def tracked_save(self, *args, **kwargs):
+        nonlocal save_calls
+        result = await original_save(self, *args, **kwargs)
+        save_calls += 1
+        return result
+
+    monkeypatch.setattr(
+        ReviewRepository,
+        "save_review_run",
+        tracked_save,
+    )
+
+    # Simulate GitHub Issue publishing failing after review persistence.
+    monkeypatch.setattr(
+        "app.services.webhook_service.GitHubIssueService.create_issues",
+        AsyncMock(side_effect=RuntimeError("Simulated issue publishing failure")),
+    )
+
+    verification = make_verification()
+    commit_response = make_commit_response()
+
+    github_context, github_client = make_github_context(commit_response)
+
+    review_result = {
+        "reviewed_file_count": 0,
+        "skipped_file_count": 0,
+        "reviews": [],
+        "skipped_files": [],
+    }
+
+    with (
+        patch(
+            "app.services.webhook_service.GitHubClient",
+            return_value=github_context,
+        ),
+        patch(
+            "app.services.review_service.ReviewService.review_commit_files",
+            new_callable=AsyncMock,
+            return_value=review_result,
+        ) as review_mock,
+    ):
+        response = await make_webhook_service(db_session).process_webhook(verification)
+
+    github_client.fetch_commit.assert_awaited_once_with(
+        "owner/test-repo",
+        "abc123",
+    )
+
+    review_mock.assert_awaited_once_with(commit_response["files"])
+
+    assert response.status != "ignored"
+    assert response.repository == "owner/test-repo"
+    assert response.commit == "abc123"
+    assert response.commit_message == "Add sample feature"
+    assert response.changed_file_count == 1
+    assert response.reviewed_file_count == 0
+    assert response.skipped_file_count == 0
+
+    assert save_calls == 1
+
+
 async def test_review_failure_returns_bad_gateway(db_session):
     """Review failures should be translated into a service-level error."""
     verification = make_verification()
