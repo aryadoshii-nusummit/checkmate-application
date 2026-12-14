@@ -48,8 +48,7 @@ class GitHubIssueService:
         # Look for specific, concrete defect indicators rather than
         # generic terms that can describe ordinary code improvements.
         text = " ".join(
-            str(finding.get(key, ""))
-            for key in ("title", "problem", "impact")
+            str(finding.get(key, "")) for key in ("title", "problem", "impact")
         ).lower()
 
         bug_indicators = (
@@ -89,8 +88,7 @@ class GitHubIssueService:
             {
                 int(line)
                 for line in line_numbers
-                if isinstance(line, int)
-                or (isinstance(line, str) and line.isdigit())
+                if isinstance(line, int) or (isinstance(line, str) and line.isdigit())
             }
         )
 
@@ -103,9 +101,7 @@ class GitHubIssueService:
             )
 
         if not location:
-            location = " ".join(
-                str(finding.get("title", "")).strip().lower().split()
-            )
+            location = " ".join(str(finding.get("title", "")).strip().lower().split())
 
         identity = "|".join(
             (
@@ -124,9 +120,7 @@ class GitHubIssueService:
     # or files separate.
     def _semantic_marker(repository: str, path: str, finding: dict) -> str:
         description = finding.get("problem") or finding.get("title") or ""
-        normalized_description = " ".join(
-            str(description).strip().lower().split()
-        )
+        normalized_description = " ".join(str(description).strip().lower().split())
         identity = "|".join(
             (
                 repository.strip().lower(),
@@ -202,9 +196,7 @@ class GitHubIssueService:
             client = github
 
             if not GITHUB_TOKEN:
-                logger.warning(
-                    "GitHub Issues skipped: GITHUB_TOKEN is not configured."
-                )
+                logger.warning("GitHub Issues skipped: GITHUB_TOKEN is not configured.")
                 return 0
 
             for review in reviews:
@@ -213,8 +205,7 @@ class GitHubIssueService:
                 # Keep ordinary findings and optional recommendations separate
                 # so recommendations are always published as Enhancements.
                 review_items = [
-                    (finding, False)
-                    for finding in (review.get("findings") or [])
+                    (finding, False) for finding in (review.get("findings") or [])
                 ]
 
                 suggestions = review.get("additional_suggestions") or []
@@ -279,15 +270,11 @@ class GitHubIssueService:
                             )
 
                         if search_data.get("total_count", 0) > 0:
-                            logger.info(
-                                "Skipping existing finding issue: %s", marker
-                            )
+                            logger.info("Skipping existing finding issue: %s", marker)
                             continue
 
                         category = (
-                            "Enhancement"
-                            if is_suggestion
-                            else self._category(finding)
+                            "Enhancement" if is_suggestion else self._category(finding)
                         )
                         title = re.sub(
                             r"\s+",
@@ -298,9 +285,7 @@ class GitHubIssueService:
                         await client.create_issue(
                             repository=repository,
                             title=f"[{category}] {title}",
-                            body=self._issue_body(
-                                finding, path, commit_sha, marker
-                            ),
+                            body=self._issue_body(finding, path, commit_sha, marker),
                         )
                         created += 1
 

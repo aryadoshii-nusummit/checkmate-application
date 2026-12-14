@@ -37,7 +37,6 @@ class FakeGitHubAPI:
             raise self.post_error
         return FakeResponse({"number": len(self.post_calls)})
 
-
     async def search_issues(self, repository, marker):
         """Simulate the shared client's issue-search method."""
         response = await self.get(
@@ -218,6 +217,7 @@ def test_skips_issue_creation_without_github_token(monkeypatch):
     assert len(api.get_calls) == 0
     assert len(api.post_calls) == 0
 
+
 @pytest.mark.parametrize(
     ("finding", "expected"),
     [
@@ -261,6 +261,7 @@ def test_skips_issue_creation_without_github_token(monkeypatch):
 def test_category_classifies_findings_correctly(finding, expected):
     assert GitHubIssueService._category(finding) == expected
 
+
 def test_marker_is_stable_when_finding_wording_changes():
     """Wording changes should not create a new marker at the same location."""
     first = {
@@ -298,6 +299,7 @@ def test_marker_changes_when_finding_line_numbers_change():
 
     assert first_marker != moved_marker
 
+
 def test_additional_suggestions_are_published_as_enhancements():
     api = FakeGitHubAPI()
     service = make_service(api)
@@ -318,6 +320,7 @@ def test_additional_suggestions_are_published_as_enhancements():
     title = api.post_calls[2][1]["json"]["title"]
     assert title.startswith("[Enhancement]")
     assert "dedicated payment processing provider" in title
+
 
 def test_semantic_marker_is_stable_when_finding_moves_lines():
     first = {
