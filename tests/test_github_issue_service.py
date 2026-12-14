@@ -38,12 +38,34 @@ class FakeGitHubAPI:
         return FakeResponse({"number": len(self.post_calls)})
 
 
+    async def search_issues(self, repository, marker):
+        """Simulate the shared client's issue-search method."""
+        response = await self.get(
+            "/search/issues",
+            params={
+                "q": f"repo:{repository} is:issue {marker}",
+                "per_page": 1,
+            },
+        )
+        response.raise_for_status()
+        return response.json()
+
+    async def create_issue(self, repository, title, body):
+        """Simulate the shared client's issue-creation method."""
+        response = await self.post(
+            f"/repos/{repository}/issues",
+            json={"title": title, "body": body},
+        )
+        response.raise_for_status()
+        return response.json()
+
+
 class FakeGitHubContext:
     def __init__(self, api):
         self.client = api
 
     async def __aenter__(self):
-        return self
+        return self.client
 
     async def __aexit__(self, *args):
         return False
@@ -195,3 +217,141 @@ def test_skips_issue_creation_without_github_token(monkeypatch):
     assert created == 0
     assert len(api.get_calls) == 0
     assert len(api.post_calls) == 0
+
+@pytest.mark.parametrize(
+    ("finding", "expected"),
+    [
+        (
+            {"category": "security", "title": "SQL injection vulnerability"},
+            "Bug",
+        ),
+        (
+            {
+                "category": "reliability and resilience",
+                "title": "Exception handling for resource management",
+                "problem": "Try-except blocks could be improved.",
+                "impact": "Maintainability could be better.",
+            },
+            "Enhancement",
+        ),
+        (
+            {
+                "category": "reliability and resilience",
+                "title": "Exception handling for error messages",
+                "problem": "Provide more specific error messages.",
+            },
+            "Enhancement",
+        ),
+        (
+            {
+                "category": "correctness",
+                "title": "Incorrect order total calculation",
+            },
+            "Bug",
+        ),
+        (
+            {
+                "category": "maintainability",
+                "title": "Improve variable naming",
+            },
+            "Enhancement",
+        ),
+    ],
+)
+def test_category_classifies_findings_correctly(finding, expected):
+    assert GitHubIssueService._category(finding) == expected
+
+def test_marker_is_stable_when_finding_wording_changes():
+    """Wording changes should not create a new marker at the same location."""
+    first = {
+        "line_numbers": [20, 21],
+        "title": "Unsafe payment validation",
+        "evidence": "Missing validation before charge",
+    }
+    revised = {
+        "line_numbers": [21, 20],
+        "title": "Payment input needs stronger checks",
+        "evidence": "Validation should happen before charging",
+    }
+
+    first_marker = GitHubIssueService._marker(
+        "owner/repository", "app/services/payment.py", first
+    )
+    revised_marker = GitHubIssueService._marker(
+        "owner/repository", "app/services/payment.py", revised
+    )
+
+    assert first_marker == revised_marker
+
+
+def test_marker_changes_when_finding_line_numbers_change():
+    """A finding moved to different lines receives a different marker."""
+    first = {"line_numbers": [20, 21], "title": "Finding"}
+    moved = {"line_numbers": [22, 23], "title": "Finding"}
+
+    first_marker = GitHubIssueService._marker(
+        "owner/repository", "app/services/payment.py", first
+    )
+    moved_marker = GitHubIssueService._marker(
+        "owner/repository", "app/services/payment.py", moved
+    )
+
+    assert first_marker != moved_marker
+
+def test_additional_suggestions_are_published_as_enhancements():
+    api = FakeGitHubAPI()
+    service = make_service(api)
+    reviews = sample_reviews()
+    reviews[0]["additional_suggestions"] = [
+        "Use a dedicated payment processing provider."
+    ]
+
+    created = asyncio.run(
+        service.create_issues(
+            repository="owner/repository",
+            commit_sha="abc123",
+            reviews=reviews,
+        )
+    )
+
+    assert created == 3
+    title = api.post_calls[2][1]["json"]["title"]
+    assert title.startswith("[Enhancement]")
+    assert "dedicated payment processing provider" in title
+
+def test_semantic_marker_is_stable_when_finding_moves_lines():
+    first = {
+        "line_numbers": [20, 21],
+        "problem": "The payment amount is not validated.",
+    }
+    moved = {
+        "line_numbers": [35, 36],
+        "problem": "The payment amount is not validated.",
+    }
+
+    assert GitHubIssueService._semantic_marker(
+        "owner/repository", "app/services/payment.py", first
+    ) == GitHubIssueService._semantic_marker(
+        "owner/repository", "app/services/payment.py", moved
+    )
+
+
+def test_semantic_marker_distinguishes_different_findings():
+    first = {"problem": "The payment amount is not validated."}
+    second = {"problem": "The user identity is not verified."}
+
+    assert GitHubIssueService._semantic_marker(
+        "owner/repository", "app/services/payment.py", first
+    ) != GitHubIssueService._semantic_marker(
+        "owner/repository", "app/services/payment.py", second
+    )
+
+
+def test_semantic_marker_distinguishes_different_files():
+    finding = {"problem": "The payment amount is not validated."}
+
+    assert GitHubIssueService._semantic_marker(
+        "owner/repository", "app/services/payment.py", finding
+    ) != GitHubIssueService._semantic_marker(
+        "owner/repository", "app/services/order.py", finding
+    )

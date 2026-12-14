@@ -278,8 +278,16 @@ async def db_session(anyio_backend):
 
 
 @pytest.mark.anyio
-async def test_duplicate_delivery_returns_saved_review_without_reprocessing(db_session):
+async def test_duplicate_delivery_returns_saved_review_without_reprocessing(
+    db_session, monkeypatch
+):
     """Repeated deliveries should return stored results without external calls."""
+    # This test covers duplicate webhook handling, not GitHub Issue publishing.
+    monkeypatch.setattr(
+        "app.services.webhook_service.GitHubIssueService.create_issues",
+        AsyncMock(return_value=0),
+    )
+
     verification = make_verification()
     commit_response = make_commit_response()
 

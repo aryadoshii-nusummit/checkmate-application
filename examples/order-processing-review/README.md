@@ -232,3 +232,52 @@ This example demonstrates both the operational capabilities and current analytic
 The results highlight areas for future improvement, particularly cross-file reasoning, financial transaction analysis, concurrency detection, and failure recovery.
 
 **Project:** Checkmate – AI-Powered Automated Code Review
+
+## Automated GitHub Issue Results
+
+**Test commit:** `2e31896a3daa15d30f28cbdbf295821b7b569ce7`
+
+Checkmate successfully processed the GitHub push webhook and persisted the review.
+
+| Metric | Result |
+|---|---:|
+| Files changed | 9 |
+| Files reviewed | 6 |
+| Files skipped | 3 (`__init__.py`, content unavailable) |
+| Findings generated | 2 |
+| GitHub issues created | 2 |
+| Webhook response | HTTP 200 |
+
+### Automatically Created Issues
+
+1. [#13 ? Bug: Inadequate Exception Handling](https://github.com/aryadoshii-nusummit/checkmate-application/issues/13) ? MEDIUM
+2. [#14 ? Enhancement: Missing Transaction Management](https://github.com/aryadoshii-nusummit/checkmate-application/issues/14) ? MEDIUM
+
+Both issues include the affected file, line numbers, severity, finding description, impact, and suggested fix.
+
+### Benchmark Observation
+
+The model identified two reliability concerns in `order_service.py`. The other five reviewed source files received GOOD ratings. However, the model did not identify all four seeded business-logic issues. This demonstrates a limitation in the current model's ability to detect complex, cross-file business-logic problems.
+
+### GitHub Issue Screenshot
+
+![Automatically created GitHub issues](screenshots/github-issues.png)
+
+### GitHub Issues Created Automatically
+
+Checkmate automatically created one GitHub Issue per finding after the review was successfully persisted.
+
+| Issue | Category | Finding | Severity |
+|---|---|---|---|
+| [#13](https://github.com/aryadoshii-nusummit/checkmate-application/issues/13) | Bug | Inadequate Exception Handling | MEDIUM |
+| [#14](https://github.com/aryadoshii-nusummit/checkmate-application/issues/14) | Enhancement | Missing Transaction Management | MEDIUM |
+
+Each issue includes the finding description, severity, affected file, line numbers, evidence, impact, and suggested fix.
+
+**Bug ? Inadequate Exception Handling (#13)**
+
+![GitHub Bug Issue #13](screenshots/issue-13-bug-exception-handling.png)
+
+**Enhancement ? Missing Transaction Management (#14)**
+
+![GitHub Enhancement Issue #14](screenshots/issue-14-enhancement-transaction-management.png)

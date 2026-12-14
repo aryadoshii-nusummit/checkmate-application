@@ -65,6 +65,57 @@ class GitHubClient:
         except ValueError as exc:
             raise GitHubAPIError("GitHub returned invalid JSON.") from exc
 
+    async def _post_json(
+        self,
+        path: str,
+        payload: dict,
+    ) -> dict:
+        """Send a POST request and return the JSON response."""
+        try:
+            response = await self.client.post(path, json=payload)
+            response.raise_for_status()
+            data = response.json()
+
+            if not isinstance(data, dict):
+                raise GitHubAPIError("GitHub returned an unexpected JSON response.")
+
+            return data
+
+        except httpx.HTTPError as exc:
+            raise GitHubAPIError(f"GitHub API request failed: {exc}") from exc
+
+        except ValueError as exc:
+            raise GitHubAPIError("GitHub returned invalid JSON.") from exc
+
+    async def search_issues(self, repository: str, marker: str) -> dict:
+        """Find an existing issue containing the supplied finding marker."""
+        if repository.count("/") != 1 or not all(repository.split("/")):
+            raise ValueError("Repository must have the format owner/repository.")
+
+        return await self._get_json(
+            "/search/issues",
+            params={
+                "q": f"repo:{repository} is:issue {marker}",
+                "per_page": 1,
+            },
+        )
+
+    async def create_issue(
+        self,
+        repository: str,
+        title: str,
+        body: str,
+    ) -> dict:
+        """Create a GitHub Issue using the shared HTTP client."""
+        if repository.count("/") != 1 or not all(repository.split("/")):
+            raise ValueError("Repository must have the format owner/repository.")
+
+        owner, repo = repository.split("/")
+        return await self._post_json(
+            f"/repos/{owner}/{repo}/issues",
+            {"title": title, "body": body},
+        )
+
     async def fetch_commit(
         self,
         repository: str,

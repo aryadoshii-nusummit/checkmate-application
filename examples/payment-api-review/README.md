@@ -218,3 +218,45 @@ The system successfully processed the GitHub webhook, reviewed the changed Pytho
 This example provides a reproducible demonstration of Checkmate's ability to analyze application code and communicate potential security and correctness issues in a structured format.
 
 **Project:** Checkmate – AI-Powered Automated Code Review
+
+## Automated GitHub Issue Results
+
+**Test commit:** `095b6ba8401de935d53f580655bcf73e6ea54e22`
+
+Checkmate successfully processed the payment API benchmark and generated GitHub issues from its review findings.
+
+### Automatically Created Issues
+
+1. [#7 ? Insecure User Ownership Verification](https://github.com/aryadoshii-nusummit/checkmate-application/issues/7)
+2. [#8 ? Untrusted Input Handling](https://github.com/aryadoshii-nusummit/checkmate-application/issues/8)
+3. [#9 ? Insecure Logging of Sensitive Information](https://github.com/aryadoshii-nusummit/checkmate-application/issues/9)
+4. [#10 ? Uncontrolled Data Processing](https://github.com/aryadoshii-nusummit/checkmate-application/issues/10)
+5. [#12 ? Enhancement: Secure Payment Processing Library](https://github.com/aryadoshii-nusummit/checkmate-application/issues/12)
+
+A repeated review also produced issue #11 for a similar input-validation finding before semantic duplicate detection was added.
+
+### GitHub Issue Screenshot
+
+![Automatically created GitHub issues](screenshots/github-issues.png)
+
+### GitHub Issues Created Automatically
+
+Checkmate automatically generated GitHub Issues from the payment API review findings.
+
+| Issue | Category | Finding |
+|---|---|---|
+| [#7](https://github.com/aryadoshii-nusummit/checkmate-application/issues/7) | Bug | Insecure User Ownership Verification |
+| [#8](https://github.com/aryadoshii-nusummit/checkmate-application/issues/8) | Bug | Untrusted Input Handling |
+| [#9](https://github.com/aryadoshii-nusummit/checkmate-application/issues/9) | Bug | Insecure Logging of Sensitive Information |
+| [#10](https://github.com/aryadoshii-nusummit/checkmate-application/issues/10) | Bug | Uncontrolled Data Processing |
+| [#12](https://github.com/aryadoshii-nusummit/checkmate-application/issues/12) | Enhancement | Secure Payment Processing Library |
+
+**Bug ? Insecure User Ownership Verification (#7)**
+
+![GitHub Bug Issue #7](screenshots/issue-7-bug-user-ownership.png)
+
+**Enhancement ? Secure Payment Processing Library (#12)**
+
+![GitHub Enhancement Issue #12](screenshots/issue-12-enhancement-payment-processing.png)
+
+*Note: Issue #11 was generated during a repeated review before semantic duplicate detection was introduced. It represents a similar input-validation finding to issue #8.*
