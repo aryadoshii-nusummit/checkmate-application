@@ -105,15 +105,20 @@ class GitHubClient:
         repository: str,
         title: str,
         body: str,
+        labels: list[str] | None = None,
     ) -> dict:
         """Create a GitHub Issue using the shared HTTP client."""
         if repository.count("/") != 1 or not all(repository.split("/")):
             raise ValueError("Repository must have the format owner/repository.")
 
         owner, repo = repository.split("/")
+        payload = {"title": title, "body": body}
+        if labels:
+            payload["labels"] = labels
+
         return await self._post_json(
             f"/repos/{owner}/{repo}/issues",
-            {"title": title, "body": body},
+            payload,
         )
 
     async def fetch_commit(

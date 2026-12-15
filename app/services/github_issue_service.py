@@ -286,6 +286,7 @@ class GitHubIssueService:
                             repository=repository,
                             title=f"[{category}] {title}",
                             body=self._issue_body(finding, path, commit_sha, marker),
+                            labels=[category.lower()],
                         )
                         created += 1
 

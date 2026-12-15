@@ -49,11 +49,15 @@ class FakeGitHubAPI:
         response.raise_for_status()
         return response.json()
 
-    async def create_issue(self, repository, title, body):
+    async def create_issue(self, repository, title, body, labels=None):
         """Simulate the shared client's issue-creation method."""
+        payload = {"title": title, "body": body}
+        if labels:
+            payload["labels"] = labels
+
         response = await self.post(
             f"/repos/{repository}/issues",
-            json={"title": title, "body": body},
+            json=payload,
         )
         response.raise_for_status()
         return response.json()
