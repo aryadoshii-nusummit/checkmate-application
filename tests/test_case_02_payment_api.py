@@ -1,8 +1,8 @@
-
-from fastapi import FastAPI, HTTPException, Header
-from pydantic import BaseModel
 import logging
 import time
+
+from fastapi import FastAPI, Header, HTTPException
+from pydantic import BaseModel
 
 app = FastAPI()
 logging.basicConfig(level=logging.INFO)
@@ -22,6 +22,7 @@ orders = {
         "paid": False,
     },
 }
+
 
 class PaymentRequest(BaseModel):
     order_id: int
