@@ -11,10 +11,8 @@ from app.config.settings import GITHUB_TOKEN
 logger = logging.getLogger(__name__)
 
 
-# Coordinates the creation of GitHub Issues for findings produced
-# by Checkmate's code-review pipeline.
-# It reuses the existing GitHub client rather than creating a
-# separate HTTP client for issue-related operations.
+# Coordinates the creation of GitHub Issues for findings produced by Checkmate's code-review pipeline.
+# It reuses the existing GitHub client rather than creating a separate HTTP client for issue-related operations.
 
 
 class GitHubIssueService:
@@ -171,11 +169,8 @@ class GitHubIssueService:
 """
 
     # Publish one GitHub Issue for each review finding.
-
     # Before creating an issue, search for its marker to avoid
-
     # creating another issue for a finding that was already reported.
-
     # API failures are handled without making an already-saved review fail.
 
     async def create_issues(
