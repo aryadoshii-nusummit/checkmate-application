@@ -100,6 +100,13 @@ class ReviewRun(Base):
         nullable=False,
     )
 
+    # Records chunk and file failures without losing successful reviews.
+    failure_details: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON,
+        default=list,
+        nullable=False,
+    )
+
     total_issues: Mapped[int] = mapped_column(
         Integer,
         default=0,

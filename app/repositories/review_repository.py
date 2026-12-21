@@ -49,6 +49,7 @@ class ReviewRepository:
         commit_author: str | None,
         status: ReviewRunStatus,
         reviews: list[ReviewFileResult],
+        failure_details: list[dict[str, object]] | None = None,
     ) -> ReviewRun:
         """Persist a review run and its file reviews in one transaction."""
 
@@ -76,6 +77,7 @@ class ReviewRepository:
             total_issues=total_issues,
             total_warnings=total_warnings,
             total_suggestions=total_suggestions,
+            failure_details=failure_details or [],
         )
 
         try:

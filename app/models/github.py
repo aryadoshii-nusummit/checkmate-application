@@ -9,7 +9,12 @@ from app.models.review import Quality, ReviewFinding
 # Restrict status values to the states supported by the application.
 WebhookStatus = Literal["accepted", "ignored", "duplicate"]
 
-ReviewRunStatus = Literal["completed", "completed_with_skips"]
+ReviewRunStatus = Literal[
+    "completed",
+    "completed_with_skips",
+    "completed_with_errors",
+    "failed",
+]
 
 FileStatus = Literal[
     "added",
@@ -79,6 +84,8 @@ class ReviewServiceResult(TypedDict):
     skipped_files: list[SkippedFileResult]
     reviewed_file_count: int
     skipped_file_count: int
+    failed_files: list[dict[str, object]]
+    failed_file_count: int
 
 
 # Incoming webhook request schemas.
@@ -183,5 +190,10 @@ class GitHubWebhookResponse(BaseModel):
     files: list[ChangedFileSummary] | None = None
     reviewed_file_count: int | None = Field(default=None, ge=0)
     skipped_file_count: int | None = Field(default=None, ge=0)
+    failed_file_count: int | None = Field(default=None, ge=0)
     reviews: list[FileReview] | None = None
     skipped_files: list[SkippedFile] | None = None
+    failed_files: list[dict[str, object]] | None = None
+
+
+# Self-review batch 2: configuration and data models.

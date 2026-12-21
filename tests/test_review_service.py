@@ -361,3 +361,107 @@ async def test_binary_file_is_skipped():
     assert result["skipped_file_count"] == 1
     assert result["skipped_files"][0]["reason"] == "binary_file"
     client.review_code.assert_not_awaited()
+
+
+@pytest.mark.anyio
+async def test_failed_chunk_does_not_stop_later_chunks(monkeypatch):
+    """A failed chunk must not prevent subsequent chunks from being reviewed."""
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    import app.services.review_service as review_module
+    from app.models.review import ReviewResult
+    from app.services.code_chunker import CodeChunk
+    from app.services.review_service import ReviewService
+
+    chunks = [
+        CodeChunk(start_line=1, end_line=5, code="first chunk"),
+        CodeChunk(start_line=6, end_line=10, code="second chunk"),
+    ]
+    monkeypatch.setattr(
+        review_module,
+        "chunk_code",
+        lambda *args, **kwargs: chunks,
+    )
+
+    ollama = SimpleNamespace(
+        review_code=AsyncMock(
+            side_effect=[
+                RuntimeError("Simulated first chunk failure"),
+                ReviewResult(
+                    summary="Second chunk reviewed successfully.",
+                    overall_quality="GOOD",
+                ),
+            ]
+        )
+    )
+
+    service = ReviewService(ollama_client=ollama)
+    failures = []
+
+    result = await service._review_file_chunks(
+        path="example.py",
+        content="first chunk\nsecond chunk",
+        failures=failures,
+    )
+
+    assert ollama.review_code.await_count == 2
+    assert len(failures) == 1
+    assert failures[0]["path"] == "example.py"
+    assert result.summary
+
+
+@pytest.mark.anyio
+async def test_failed_file_does_not_stop_later_files(monkeypatch):
+    """A failed file must not prevent the next file from being reviewed."""
+    from unittest.mock import AsyncMock
+
+    import app.services.review_service as review_module
+    from app.models.github import GitHubChangedFile
+    from app.models.review import ReviewResult
+    from app.services.review_service import ReviewService
+
+    monkeypatch.setattr(
+        review_module,
+        "build_repository_context",
+        lambda *args, **kwargs: "",
+    )
+
+    service = ReviewService(ollama_client=None)
+    service._review_file_chunks = AsyncMock(
+        side_effect=[
+            RuntimeError("Simulated file review failure"),
+            ReviewResult(
+                summary="Second file reviewed successfully.",
+                overall_quality="GOOD",
+            ),
+        ]
+    )
+
+    files = [
+        GitHubChangedFile(
+            path="first.py",
+            status="modified",
+            additions=1,
+            deletions=0,
+            changes=1,
+            content="first = True",
+        ),
+        GitHubChangedFile(
+            path="second.py",
+            status="modified",
+            additions=1,
+            deletions=0,
+            changes=1,
+            content="second = True",
+        ),
+    ]
+
+    result = await service.review_commit_files(files)
+
+    assert service._review_file_chunks.await_count == 2
+    assert result["reviewed_file_count"] == 1
+    assert result["failed_file_count"] == 1
+    assert len(result["reviews"]) == 1
+    assert result["reviews"][0]["path"] == "second.py"
+    assert result["failed_files"][0]["path"] == "first.py"

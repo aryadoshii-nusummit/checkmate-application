@@ -248,3 +248,40 @@ async def test_saves_all_structured_review_fields(db_session):
     assert stored_review.strengths == review["strengths"]
     assert stored_review.areas_to_improve == review["areas_to_improve"]
     assert stored_review.additional_suggestions == review["additional_suggestions"]
+
+
+@pytest.mark.anyio
+async def test_persists_failure_details(db_session):
+    """Failure details must survive saving and retrieving a review run."""
+    repository = ReviewRepository(db_session)
+
+    failure_details = [
+        {
+            "path": "app/services/example.py",
+            "error_type": "PartialChunkFailure",
+            "error": "One chunk failed validation.",
+            "chunk_failures": [
+                {
+                    "chunk_index": 2,
+                    "start_line": 20,
+                    "end_line": 35,
+                    "error_type": "ValidationError",
+                    "error": "Line numbers must be positive integers.",
+                }
+            ],
+        }
+    ]
+
+    run = await save_sample_run(
+        repository,
+        delivery_id="delivery-with-failures",
+        status="completed_with_errors",
+        failure_details=failure_details,
+    )
+
+    saved_run = await repository.get_by_delivery_id("delivery-with-failures")
+
+    assert saved_run is not None
+    assert saved_run.id == run.id
+    assert saved_run.status == "completed_with_errors"
+    assert saved_run.failure_details == failure_details

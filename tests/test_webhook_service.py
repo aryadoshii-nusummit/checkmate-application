@@ -407,3 +407,157 @@ async def test_duplicate_recovery_lookup_failure_returns_server_error(db_session
     assert exc_info.value.status_code == 500
     assert "Could not verify whether the concurrent delivery" in (exc_info.value.detail)
     assert exc_info.value.__cause__ is lookup_error
+
+
+@pytest.mark.anyio
+async def test_all_failed_files_are_persisted_with_failed_status(db_session):
+    """An entirely failed review must still be saved with its failure details."""
+    verification = make_verification()
+    commit_response = make_commit_response()
+    github_context, _ = make_github_context(commit_response)
+
+    failure_details = [
+        {
+            "path": "app/services/example.py",
+            "error_type": "ValidationError",
+            "error": "All chunks failed validation.",
+            "chunk_failures": [
+                {
+                    "chunk_index": 1,
+                    "start_line": 1,
+                    "end_line": 20,
+                    "error_type": "ValidationError",
+                    "error": "Line numbers must be positive integers.",
+                }
+            ],
+        }
+    ]
+
+    review_result = {
+        "reviewed_file_count": 0,
+        "skipped_file_count": 0,
+        "failed_file_count": 1,
+        "reviews": [],
+        "skipped_files": [],
+        "failed_files": failure_details,
+    }
+
+    with (
+        patch(
+            "app.services.webhook_service.GitHubClient",
+            return_value=github_context,
+        ),
+        patch(
+            "app.services.review_service.ReviewService.review_commit_files",
+            new_callable=AsyncMock,
+            return_value=review_result,
+        ),
+        patch(
+            "app.services.webhook_service.GitHubIssueService.create_issues",
+            new_callable=AsyncMock,
+        ) as issue_mock,
+    ):
+        response = await make_webhook_service(db_session).process_webhook(verification)
+
+    saved_run = await ReviewRepository(db_session).get_by_delivery_id(
+        verification.delivery_id
+    )
+
+    assert saved_run is not None
+    assert saved_run.status == "failed"
+    assert saved_run.failure_details == failure_details
+    assert saved_run.file_reviews == []
+    assert response.failed_file_count == 1
+    assert response.failed_files == failure_details
+
+    # An entirely failed review must not create GitHub Issues.
+    issue_mock.assert_not_awaited()
+
+
+@pytest.mark.anyio
+async def test_partial_review_is_persisted_with_completed_errors_status(
+    db_session,
+):
+    """Successful file reviews must survive alongside failed file details."""
+    from app.models.github import ReviewFileResult
+
+    verification = make_verification()
+    commit_response = make_commit_response()
+    github_context, _ = make_github_context(commit_response)
+
+    changed_file = commit_response["files"][0]
+    file_path = (
+        changed_file.path if hasattr(changed_file, "path") else changed_file["path"]
+    )
+
+    successful_review = ReviewFileResult(
+        path=file_path,
+        status="modified",
+        review="Reviewed successfully.",
+        quality="GOOD",
+        summary="No major issues identified.",
+        strengths=["Clear implementation."],
+        areas_to_improve=[],
+        findings=[],
+        additional_suggestions=[],
+        issues_count=0,
+        warnings_count=0,
+        suggestions_count=0,
+    )
+
+    failure_details = [
+        {
+            "path": "app/services/failed_example.py",
+            "error_type": "PartialChunkFailure",
+            "error": "One chunk failed; remaining chunks were reviewed.",
+            "chunk_failures": [
+                {
+                    "chunk_index": 2,
+                    "start_line": 25,
+                    "end_line": 40,
+                    "error_type": "ValidationError",
+                    "error": "Invalid line number.",
+                }
+            ],
+        }
+    ]
+
+    review_result = {
+        "reviewed_file_count": 1,
+        "skipped_file_count": 0,
+        "failed_file_count": 1,
+        "reviews": [successful_review],
+        "skipped_files": [],
+        "failed_files": failure_details,
+    }
+
+    with (
+        patch(
+            "app.services.webhook_service.GitHubClient",
+            return_value=github_context,
+        ),
+        patch(
+            "app.services.review_service.ReviewService.review_commit_files",
+            new_callable=AsyncMock,
+            return_value=review_result,
+        ),
+        patch(
+            "app.services.webhook_service.GitHubIssueService.create_issues",
+            new_callable=AsyncMock,
+            return_value=0,
+        ),
+    ):
+        response = await make_webhook_service(db_session).process_webhook(verification)
+
+    saved_run = await ReviewRepository(db_session).get_by_delivery_id(
+        verification.delivery_id
+    )
+
+    assert saved_run is not None
+    assert saved_run.status == "completed_with_errors"
+    assert saved_run.failure_details == failure_details
+    assert len(saved_run.file_reviews) == 1
+    assert saved_run.file_reviews[0].file_name == file_path
+    assert response.reviewed_file_count == 1
+    assert response.failed_file_count == 1
+    assert response.failed_files == failure_details

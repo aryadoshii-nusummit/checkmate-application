@@ -201,6 +201,7 @@ class ReviewService:
         path: str,
         content: str,
         repository_context: str = "",
+        failures: list[dict[str, object]] | None = None,
     ) -> ReviewResult:
         """Review all chunks of a file and combine their results."""
         chunks = chunk_code(
@@ -213,6 +214,7 @@ class ReviewService:
             raise ValueError(f"No reviewable source chunks were produced for {path}.")
 
         chunk_results: list[ReviewResult] = []
+        successful_chunks: list[CodeChunk] = []
 
         for index, chunk in enumerate(chunks, start=1):
             logger.info(
@@ -235,20 +237,42 @@ class ReviewService:
                     start_line=chunk.start_line,
                     context=combined_context,
                 )
-            except Exception:
+            except Exception as exc:
                 logger.exception(
-                    "AI review failed for %s, chunk %d/%d (lines %d-%d)",
+                    "AI review failed for %s, chunk (lines %d-%d)",
                     path,
-                    index,
-                    len(chunks),
                     chunk.start_line,
                     chunk.end_line,
                 )
-                raise
+
+                if failures is None:
+                    raise
+
+                failures.append(
+                    {
+                        "path": path,
+                        "chunk_index": index,
+                        "start_line": chunk.start_line,
+                        "end_line": chunk.end_line,
+                        "error_type": type(exc).__name__,
+                        "error": str(exc)[:500],
+                    }
+                )
+                continue
 
             chunk_results.append(result)
+            successful_chunks.append(chunk)
 
-        return _merge_review_results(chunks, chunk_results)
+        merged_result = _merge_review_results(successful_chunks, chunk_results)
+
+        if failures:
+            merged_result.summary = (
+                f"PARTIAL REVIEW: {len(successful_chunks)} of {len(chunks)} "
+                f"chunks reviewed successfully; {len(failures)} chunk(s) failed. "
+                f"{merged_result.summary}"
+            )
+
+        return merged_result
 
     async def review_commit_files(
         self,
@@ -264,6 +288,7 @@ class ReviewService:
         """
         reviews: list[ReviewFileResult] = []
         skipped_files: list[SkippedFileResult] = []
+        failed_files: list[dict[str, object]] = []
 
         for file in files:
             path = file["path"]
@@ -303,18 +328,42 @@ class ReviewService:
                 files=files,
             )
 
+            chunk_failures: list[dict[str, object]] = []
+
             try:
                 result = await self._review_file_chunks(
                     path=path,
                     content=content,
                     repository_context=repository_context,
+                    failures=chunk_failures,
                 )
-            except Exception:
+            except Exception as exc:
                 logger.exception(
                     "AI review processing failed for file %s",
                     path,
                 )
-                raise
+                failed_files.append(
+                    {
+                        "path": path,
+                        "error_type": type(exc).__name__,
+                        "error": str(exc)[:500],
+                        "chunk_failures": chunk_failures,
+                    }
+                )
+                continue
+
+            if chunk_failures:
+                failed_files.append(
+                    {
+                        "path": path,
+                        "error_type": "PartialChunkFailure",
+                        "error": (
+                            f"{len(chunk_failures)} source chunk(s) failed; "
+                            "the remaining chunks were reviewed."
+                        ),
+                        "chunk_failures": chunk_failures,
+                    }
+                )
 
             counts = _count_findings(result)
 
@@ -336,14 +385,17 @@ class ReviewService:
             )
 
         logger.info(
-            "Commit review processing finished: reviewed=%d skipped=%d",
+            "Commit review processing finished: reviewed=%d skipped=%d failed=%d",
             len(reviews),
             len(skipped_files),
+            len(failed_files),
         )
 
         return {
             "reviewed_file_count": len(reviews),
             "skipped_file_count": len(skipped_files),
+            "failed_file_count": len(failed_files),
             "reviews": reviews,
             "skipped_files": skipped_files,
+            "failed_files": failed_files,
         }

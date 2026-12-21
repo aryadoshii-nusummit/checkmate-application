@@ -223,11 +223,16 @@ class WebhookService:
                 ),
             ) from exc
 
-        status = (
-            "completed_with_skips"
-            if review_result["skipped_file_count"] > 0
-            else "completed"
-        )
+        failed_file_count = review_result.get("failed_file_count", 0)
+
+        if failed_file_count > 0 and not review_result["reviews"]:
+            status = "failed"
+        elif failed_file_count > 0:
+            status = "completed_with_errors"
+        elif review_result["skipped_file_count"] > 0:
+            status = "completed_with_skips"
+        else:
+            status = "completed"
 
         # Persist the completed review.
         try:
@@ -240,6 +245,7 @@ class WebhookService:
                 commit_author=commit_data.get("commit_author"),
                 status=status,
                 reviews=review_result["reviews"],
+                failure_details=review_result.get("failed_files", []),
             )
 
         except DuplicateDeliveryError:
@@ -277,17 +283,24 @@ class WebhookService:
                 "The review completed, but its results could not be saved.",
             ) from exc
 
-        # Create GitHub Issues only after the review is persisted.
-        try:
-            created_issues = await self.github_issue_service.create_issues(
-                repository=commit_data["repository"],
-                commit_sha=commit_data["commit"],
-                reviews=review_result["reviews"],
-            )
-            logger.info("Created %d GitHub issues", created_issues)
-        except Exception:
-            logger.exception(
-                "GitHub issue publishing failed for delivery %s",
+        # Publish issues only when at least one file has a successful review.
+        if review_result["reviews"]:
+            try:
+                created_issues = await self.github_issue_service.create_issues(
+                    repository=commit_data["repository"],
+                    commit_sha=commit_data["commit"],
+                    reviews=review_result["reviews"],
+                )
+                logger.info("Created %d GitHub issues", created_issues)
+            except Exception:
+                logger.exception(
+                    "GitHub issue publishing failed for delivery %s",
+                    verification.delivery_id,
+                )
+        else:
+            logger.info(
+                "Skipping GitHub issue publishing because no files were "
+                "reviewed successfully (delivery %s)",
                 verification.delivery_id,
             )
 
@@ -301,7 +314,16 @@ class WebhookService:
 
         return GitHubWebhookResponse(
             status="accepted",
-            message="GitHub commit reviewed and results saved successfully.",
+            message={
+                "failed": ("Review processing failed. Failure details were saved."),
+                "completed_with_errors": (
+                    "Review completed with errors. Successful results and "
+                    "failure details were saved."
+                ),
+                "completed_with_skips": (
+                    "Review completed with skipped files. Available results were saved."
+                ),
+            }.get(status, "GitHub commit reviewed and results saved successfully."),
             delivery_id=verification.delivery_id,
             repository=commit_data["repository"],
             branch=branch,
@@ -315,4 +337,6 @@ class WebhookService:
             skipped_files=[
                 SkippedFile(**item) for item in review_result["skipped_files"]
             ],
+            failed_file_count=review_result.get("failed_file_count", 0),
+            failed_files=review_result.get("failed_files", []),
         )
