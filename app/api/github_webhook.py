@@ -1,244 +1,107 @@
-"""GitHub push webhook receiver connected to GitHub and Ollama code review."""
+"""
+GitHub webhook API endpoints.
 
-import json
+Authenticate incoming webhooks and acknowledge valid push events promptly.
+Long-running review work is handled by a background task with its own
+database session.
+"""
+
 import logging
-from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends
 
-from app.config import ALLOWED_BRANCHES, GITHUB_WEBHOOK_SECRET
-from app.integrations.github_client import GitHubAPIError, GitHubClient
-from app.review.orchestrator import review_commit_files
-from app.security.webhook_signature import verify_github_signature
+from app.database.session import AsyncSessionLocal
+from app.dependencies.github import verify_github_webhook
+from app.models.github import GitHubWebhookResponse, WebhookVerification
+from app.repositories import ReviewRepository
+from app.services.github_service import GitHubClient
+from app.services.ollama_service import OllamaClient
+from app.services.review_service import ReviewService
+from app.services.webhook_service import WebhookService
 
 logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/webhooks", tags=["github"])
 
 
-@router.post("/github")
-async def receive_github_webhook(request: Request) -> dict[str, Any]:
-    # Read the raw body because GitHub's signature is calculated from these exact bytes.
-    body = await request.body()
+async def _process_webhook_in_background(
+    verification: WebhookVerification,
+) -> None:
+    """Process a verified webhook using an independent database session."""
 
-    # Reject requests if the webhook secret is not configured.
-    if not GITHUB_WEBHOOK_SECRET:
-        logger.error("GITHUB_WEBHOOK_SECRET is not configured")
-        raise HTTPException(
-            status_code=500,
-            detail="Webhook secret is not configured.",
-        )
-
-    # Verify that the request was signed with the shared GitHub webhook secret.
-    signature = request.headers.get("X-Hub-Signature-256")
-
-    if not verify_github_signature(
-        body, signature, GITHUB_WEBHOOK_SECRET
-    ):
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid GitHub webhook signature.",
-        )
-
-    # Read event metadata for filtering and troubleshooting.
-    event_name = request.headers.get("X-GitHub-Event", "")
-    delivery_id = request.headers.get("X-GitHub-Delivery", "unknown")
-
-    # Only push events trigger code reviews.
-    if event_name != "push":
-        return {
-            "status": "ignored",
-            "reason": "unsupported_event",
-            "event": event_name,
-            "delivery_id": delivery_id,
-        }
-
-    # Parse the signed request body as JSON.
     try:
-        payload = json.loads(body)
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise HTTPException(
-            status_code=400,
-            detail="Request body must be valid JSON.",
-        ) from exc
-
-    if not isinstance(payload, dict):
-        raise HTTPException(
-            status_code=400,
-            detail="Webhook JSON must be an object.",
-        )
-
-    # Extract the repository that received the push.
-    repository = payload.get("repository")
-
-    if not isinstance(repository, dict):
-        raise HTTPException(
-            status_code=400,
-            detail="Missing or invalid repository information.",
-        )
-
-    repository_name = repository.get("full_name")
-
-    if not isinstance(repository_name, str) or not repository_name:
-        raise HTTPException(
-            status_code=400,
-            detail="Missing repository.full_name.",
-        )
-
-    # Validate the Git reference and ignore tag pushes.
-    branch_ref = payload.get("ref")
-
-    if not isinstance(branch_ref, str) or not branch_ref:
-        raise HTTPException(
-            status_code=400,
-            detail="Missing or invalid ref.",
-        )
-
-    if not branch_ref.startswith("refs/heads/"):
-        return {
-            "status": "ignored",
-            "reason": "not_a_branch_push",
-            "ref": branch_ref,
-            "delivery_id": delivery_id,
-        }
-
-    # Convert refs/heads/main into the branch name main.
-    branch = branch_ref.removeprefix("refs/heads/")
-
-    # Review only branches configured in the application settings.
-    if branch not in ALLOWED_BRANCHES:
-        return {
-            "status": "ignored",
-            "reason": "branch_not_configured",
-            "branch": branch,
-            "allowed_branches": sorted(ALLOWED_BRANCHES),
-            "delivery_id": delivery_id,
-        }
-
-    # The 'after' field identifies the commit at the end of the push.
-    commit_sha = payload.get("after")
-
-    if not isinstance(commit_sha, str) or not commit_sha:
-        raise HTTPException(
-            status_code=400,
-            detail="Missing target commit SHA in after field.",
-        )
-
-    # GitHub represents a deleted branch with a SHA of forty zeroes.
-    if len(commit_sha) == 40 and set(commit_sha) == {"0"}:
-        return {
-            "status": "ignored",
-            "reason": "branch_deleted",
-            "branch": branch,
-            "delivery_id": delivery_id,
-        }
-
-    # Reject malformed commit identifiers before calling the GitHub API.
-    if len(commit_sha) != 40 or any(
-        character not in "0123456789abcdefABCDEF"
-        for character in commit_sha
-    ):
-        raise HTTPException(
-            status_code=400,
-            detail="The after field must contain a valid 40-character SHA.",
-        )
-
-    logger.info(
-        "Processing push: delivery=%s repository=%s branch=%s commit=%s",
-        delivery_id,
-        repository_name,
-        branch,
-        commit_sha,
-    )
-
-    # Step 1: Fetch commit details, changed files, and available source content.
-    try:
-        async with GitHubClient() as github:
-            commit_data = await github.fetch_commit(
-                repository_name,
-                commit_sha,
+        async with AsyncSessionLocal() as db:
+            webhook_service = WebhookService(
+                review_repository=ReviewRepository(db),
+                github_client_factory=GitHubClient,
+                review_service=ReviewService(
+                    ollama_client=OllamaClient(),
+                ),
             )
-    except ValueError as exc:
-        logger.warning("Invalid GitHub retrieval input: %s", exc)
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid repository or commit information.",
-        ) from exc
-    except GitHubAPIError as exc:
+
+            await webhook_service.process_webhook(verification)
+
+    except Exception:
         logger.exception(
-            "GitHub retrieval failed for %s at %s",
-            repository_name,
-            commit_sha,
+            "Background webhook processing failed: delivery=%s",
+            verification.delivery_id,
         )
-        raise HTTPException(
-            status_code=502,
-            detail=(
-                "Could not retrieve the commit from GitHub. Check the "
-                "repository, commit SHA, API access, and GitHub API availability."
+
+
+@router.post(
+    "/github",
+    response_model=GitHubWebhookResponse,
+)
+async def receive_github_webhook(
+    background_tasks: BackgroundTasks,
+    verification: WebhookVerification = Depends(verify_github_webhook),
+) -> GitHubWebhookResponse:
+    """
+    Acknowledge verified GitHub push events without waiting for AI reviews.
+
+    Ignored events retain their immediate response. Other verified events
+    are processed after the HTTP response has been sent.
+    """
+
+    if verification.ignored_reason:
+        logger.info(
+            "Ignoring GitHub webhook: delivery=%s reason=%s",
+            verification.delivery_id,
+            verification.ignored_reason,
+        )
+
+        return GitHubWebhookResponse(
+            status="ignored",
+            reason=verification.ignored_reason,
+            event=verification.event_name,
+            delivery_id=verification.delivery_id,
+            repository=verification.repository,
+            ref=verification.ref,
+            branch=verification.branch,
+            allowed_branches=(
+                verification.allowed_branches if verification.allowed_branches else None
             ),
-        ) from exc
+        )
 
-    # Build a summary of each file without including its source code in the response.
-    file_summaries = [
-        {
-            "path": item["path"],
-            "status": item["status"],
-            "additions": item["additions"],
-            "deletions": item["deletions"],
-            "changes": item["changes"],
-            "patch_available": bool(item.get("patch")),
-            "content_available": item.get("content") is not None,
-            "content_characters": len(item.get("content") or ""),
-        }
-        for item in commit_data["files"]
-    ]
-
-    logger.info(
-        "Retrieved commit %s from %s: %d changed files",
-        commit_data["commit"],
-        repository_name,
-        len(file_summaries),
+    background_tasks.add_task(
+        _process_webhook_in_background,
+        verification.model_copy(deep=True),
     )
 
-    # Step 2: Filter eligible files and send them to the local Ollama model for review.
-    try:
-        review_result = await review_commit_files(
-            commit_data["files"]
-        )
-    except Exception as exc:
-        logger.exception(
-            "AI review failed for %s at %s",
-            repository_name,
-            commit_sha,
-        )
-        raise HTTPException(
-            status_code=502,
-            detail=(
-                "The commit was retrieved, but the AI code review failed. "
-                "Check that Ollama is running and the configured model "
-                "is available."
-            ),
-        ) from exc
-
     logger.info(
-        "AI review completed for %s: reviewed=%d skipped=%d",
-        repository_name,
-        review_result["reviewed_file_count"],
-        review_result["skipped_file_count"],
+        "Webhook acknowledged; background review scheduled: "
+        "delivery=%s repository=%s branch=%s commit=%s",
+        verification.delivery_id,
+        verification.repository,
+        verification.branch,
+        verification.commit_sha,
     )
 
-    # Return commit metadata, review findings, and skipped-file details.
-    return {
-        "status": "accepted",
-        "message": "GitHub commit retrieved and AI review completed.",
-        "delivery_id": delivery_id,
-        "repository": commit_data["repository"],
-        "branch": branch,
-        "commit": commit_data["commit"],
-        "commit_message": commit_data["message"],
-        "changed_file_count": len(file_summaries),
-        "files": file_summaries,
-        "reviewed_file_count": review_result["reviewed_file_count"],
-        "skipped_file_count": review_result["skipped_file_count"],
-        "reviews": review_result["reviews"],
-        "skipped_files": review_result["skipped_files"],
-    }
+    return GitHubWebhookResponse(
+        status="accepted",
+        message="Webhook received. Review processing has been queued.",
+        delivery_id=verification.delivery_id,
+        repository=verification.repository,
+        branch=verification.branch,
+        commit=verification.commit_sha,
+    )
