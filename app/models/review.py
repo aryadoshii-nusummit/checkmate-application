@@ -49,3 +49,6 @@ class ReviewResult(BaseModel):
     areas_to_improve: list[str] = Field(default_factory=list)
     findings: list[ReviewFinding] = Field(default_factory=list)
     additional_suggestions: list[str] = Field(default_factory=list)
+
+
+# Self-review batch 2: configuration and data models.

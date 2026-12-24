@@ -34,3 +34,5 @@ REVIEWABLE_EXTENSIONS = {
     ".sh",
     ".ps1",
 }
+
+# Self-review batch 2: configuration and data models.
